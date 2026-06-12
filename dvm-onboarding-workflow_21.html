@@ -1,0 +1,2393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DVM Onboarding Workflow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    :root{
+      --font:'Nunito',sans-serif;--page-bg:#F7F7F8;--hdr:#1A1A2E;
+      --arrow:#999;--cs:0 2px 6px rgba(0,0,0,.14);--ch:0 6px 18px rgba(0,0,0,.22);
+    }
+    body{font-family:var(--font);background:var(--page-bg);color:#1A1A2E;height:100vh;overflow:hidden;}
+
+    /* ── App shell ── */
+    .app{display:flex;height:100vh;overflow:hidden;}
+    .chart-section{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+
+    /* ── Header ── */
+    .page-header{background:var(--hdr);padding:12px 24px;display:flex;align-items:center;gap:12px;flex-shrink:0;}
+    .hdr-badge{background:#F5A623;color:#1A0E00;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:1.5px;flex-shrink:0;}
+    .hdr-title{font-size:17px;font-weight:800;color:#FFF;}
+    .hdr-sub{font-size:11px;color:rgba(255,255,255,.45);font-weight:600;margin-top:1px;}
+    .hdr-hint{margin-left:auto;font-size:10px;color:rgba(255,255,255,.3);font-weight:600;white-space:nowrap;}
+
+    /* Zoom controls */
+    .zoom-controls{display:flex;align-items:center;gap:4px;margin-left:12px;flex-shrink:0;}
+    .zoom-btn{width:24px;height:24px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
+      border-radius:5px;color:#FFF;font-size:14px;font-weight:700;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;line-height:1;transition:background .12s;}
+    .zoom-btn:hover{background:rgba(255,255,255,.22);}
+    .zoom-label{font-size:10px;font-weight:800;color:rgba(255,255,255,.55);min-width:36px;text-align:center;}
+    .btn-edit-wf{margin-left:8px;padding:5px 12px;border-radius:7px;border:2px solid rgba(255,255,255,.3);
+      background:transparent;color:rgba(255,255,255,.75);font-family:var(--font);font-size:11px;
+      font-weight:800;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .btn-edit-wf:hover{background:rgba(255,255,255,.12);color:#FFF;}
+    .btn-edit-wf.active{background:#F5A623;border-color:#F5A623;color:#1A0E00;}
+
+    /* ── Addon bar ── */
+    .addon-bar{background:#FFF;border-bottom:2px solid #EAEAEA;padding:9px 24px;display:flex;align-items:center;
+      gap:10px;position:sticky;top:0;z-index:200;box-shadow:0 2px 10px rgba(0,0,0,.07);flex-shrink:0;}
+    .ab-label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#AAA;white-space:nowrap;}
+    .addon-toggles{display:flex;gap:6px;flex-wrap:wrap;}
+    .addon-btn{padding:4px 12px;border-radius:20px;border:2px solid;font-size:11px;font-weight:800;cursor:pointer;font-family:var(--font);transition:all .18s;background:transparent;}
+    .addon-btn:not(.on){opacity:.45;}
+    .addon-btn.on{color:#FFF!important;}
+    .addon-clear{margin-left:auto;font-size:11px;font-weight:700;color:#BBB;border:none;background:none;cursor:pointer;font-family:var(--font);padding:4px 8px;border-radius:4px;}
+    .addon-clear:hover{background:#F0F0F0;color:#555;}
+
+    /* ── Flow scroll ── */
+    .flow-scroll{overflow:auto;padding:24px 24px 40px;flex:1;}
+    .flow-scroll::-webkit-scrollbar{height:5px;width:5px;}
+    .flow-scroll::-webkit-scrollbar-track{background:#E0E0E0;border-radius:3px;}
+    .flow-scroll::-webkit-scrollbar-thumb{background:#AAA;border-radius:3px;}
+    #flowCanvas{transform-origin:top left;display:inline-block;}
+    .flow-row{display:flex;align-items:flex-start;}
+
+    /* ── Phase ── */
+    .phase-group{display:flex;flex-direction:column;align-items:stretch;gap:10px;}
+    .phase-label{background:#FFF;border:2px solid #1A1A2E;border-radius:8px;padding:5px 14px;
+      font-size:10px;font-weight:800;text-align:center;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap;}
+    .phase-tasks{display:flex;align-items:center;padding:0 4px;}
+
+    /* ── Phase connector ── */
+    .phase-connector{display:flex;align-items:flex-start;flex-shrink:0;}
+    .conn-line{width:24px;height:2px;
+      background:linear-gradient(to right,var(--arrow) calc(100% - 7px),transparent calc(100% - 7px));
+      position:relative;margin:0 8px;}
+    .conn-line::after{content:'';position:absolute;right:0;top:-4px;
+      border-left:7px solid var(--arrow);border-top:5px solid transparent;border-bottom:5px solid transparent;}
+
+    /* ── Arrows ── */
+    .task-arrow{width:24px;height:2px;
+      background:linear-gradient(to right,var(--arrow) calc(100% - 7px),transparent calc(100% - 7px));
+      position:relative;flex-shrink:0;margin:0 10px 0 4px;}
+    .task-arrow::after{content:'';position:absolute;right:0;top:-4px;
+      border-left:7px solid var(--arrow);border-top:5px solid transparent;border-bottom:5px solid transparent;}
+    .task-wrapper{display:flex;flex-direction:column;align-items:center;}
+    .task-spacer{height:28px;flex-shrink:0;} /* must equal LABEL_ROW_H in JS */
+    @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+    .is-addon,.task-arrow.addon-arrow{animation:fadeIn .2s ease forwards;}
+
+    /* ── Tasks ── */
+    .task{border-radius:8px;padding:8px 10px;font-size:10.5px;font-weight:700;text-align:center;
+      width:112px;line-height:1.35;cursor:pointer;transition:transform .15s,box-shadow .15s;
+      box-shadow:var(--cs);user-select:none;flex-shrink:0;}
+    .task:hover{transform:translateY(-3px);box-shadow:var(--ch);z-index:10;}
+    .task .owner{display:block;font-size:8.5px;font-weight:700;opacity:.65;margin-top:4px;}
+    .task.csi      {background:#F5A623;color:#1A0E00;}
+    .task.sebd     {background:#EF6C00;color:#FFF;}
+    .task.perf     {background:#C2185B;color:#FFF;}
+    .task.external {background:#1565C0;color:#FFF;}
+    .task.pt       {background:#7E57C2;color:#FFF;}
+    .task.feed     {background:#C5B9E8;color:#2D1B6B;}
+    .task.vd       {background:#6A1B9A;color:#FFF;}
+    .task.dvmr     {background:#1B5E20;color:#FFF;}
+    .task.pm       {background:#00695C;color:#FFF;}
+    .task.pa       {background:#827717;color:#FFF;}
+    .addon-badge{display:inline-block;font-size:8px;font-weight:800;color:#FFF;padding:2px 5px;
+      border-radius:3px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px;}
+    .task.is-addon{border-left:3px solid rgba(255,255,255,.35);}
+
+    /* Override strip — shown on a base task that's been modified by an active add-on */
+    .override-strip{display:flex;align-items:center;justify-content:center;gap:3px;
+      font-size:7px;font-weight:800;color:#FFF;text-transform:uppercase;letter-spacing:.5px;
+      padding:2px 4px;margin:-8px -10px 6px;border-radius:6px 6px 0 0;overflow:hidden;}
+    .override-strip-star{font-size:9px;line-height:1;}
+
+    /* Migration panel */
+    .mig-group{margin-bottom:14px;}
+    .mig-group-hdr{display:flex;align-items:center;gap:7px;padding:8px 10px;background:#F8F8F8;border-radius:7px 7px 0 0;border:1.5px solid #E8E8E8;border-bottom:none;}
+    .mig-group-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .mig-group-name{font-size:11px;font-weight:800;flex:1;}
+    .mig-count{font-size:10px;font-weight:600;color:#AAA;}
+    .btn-mig-all{font-size:10px;font-weight:700;color:#1565C0;background:none;border:none;cursor:pointer;font-family:var(--font);padding:2px 6px;border-radius:4px;white-space:nowrap;}
+    .btn-mig-all:hover{background:#EEF2FF;}
+    .mig-row{border:1.5px solid #E8E8E8;border-top:none;padding:8px 10px;background:#FFF;}
+    .mig-row:last-child{border-radius:0 0 7px 7px;}
+    .mig-row-meta{font-size:9.5px;color:#AAA;margin-bottom:4px;display:flex;align-items:center;flex-wrap:wrap;}
+    .mig-phase{font-weight:700;color:#BBB;}
+    .mig-task{font-weight:700;color:#888;}
+    .mig-row-body{display:flex;align-items:flex-start;gap:8px;}
+    .mig-step-content{flex:1;}
+    .mig-step-text{font-size:11px;font-weight:700;color:#1A1A2E;margin-bottom:2px;}
+    .mig-step-owner{font-size:10px;color:#666;}
+    .mig-step-note{font-size:9.5px;color:#AAA;font-style:italic;}
+    .mig-row-btns{display:flex;gap:5px;flex-shrink:0;}
+    .btn-mig-convert{padding:4px 10px;background:#1A1A2E;color:#FFF;border:none;border-radius:5px;font-family:var(--font);font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;}
+    .btn-mig-convert:hover{background:#2D2D4E;}
+    .btn-mig-keep{padding:4px 8px;background:none;color:#AAA;border:1.5px solid #E0E0E0;border-radius:5px;font-family:var(--font);font-size:10px;font-weight:700;cursor:pointer;}
+    .btn-mig-keep:hover{background:#F5F5F5;color:#555;}
+    .ov-sec{margin-bottom:10px;border:1.5px solid #E8E8E8;border-radius:7px;overflow:hidden;}
+    .ov-hdr{display:flex;align-items:center;gap:7px;padding:7px 10px;background:#FAFAFA;cursor:pointer;}
+    .ov-hdr:hover{background:#F0F4FF;}
+    .ov-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+    .ov-lbl{font-size:10.5px;font-weight:800;flex:1;}
+    .ov-status{font-size:9px;font-weight:700;color:#AAA;}
+    .ov-status.active{color:#2E7D32;}
+    .ov-status.deleted{color:#E53935;}
+    .ov-delete-row{display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 0;margin-bottom:2px;}
+    .ov-delete-row input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#E53935;}
+    .ov-delete-label{font-size:11px;font-weight:700;color:#E53935;}
+    .btn-ov-toggle{font-size:10px;font-weight:700;color:#1565C0;background:none;border:none;cursor:pointer;font-family:var(--font);padding:2px 5px;border-radius:4px;white-space:nowrap;}
+    .btn-ov-toggle:hover{background:#EEF2FF;}
+    .ov-fields{padding:10px;border-top:1px solid #E8E8E8;display:none;}
+    .ov-fields.open{display:block;}
+    .ov-field-note{font-size:9.5px;color:#888;margin-bottom:8px;line-height:1.5;}
+
+    /* ── Checkpoint hexagon ── */
+    .task.checkpoint{background:transparent;box-shadow:none;padding:0;width:90px;border-radius:0;}
+    .task.checkpoint:hover{transform:translateY(-3px);box-shadow:none;}
+    .hex-wrap{position:relative;width:90px;height:80px;display:flex;align-items:center;justify-content:center;}
+    .hex-bg{position:absolute;inset:0;background:#B71C1C;
+      clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);transition:filter .15s;}
+    .task.checkpoint:hover .hex-bg{filter:brightness(1.12);}
+    .hex-text{position:relative;z-index:1;font-size:9.5px;font-weight:800;color:#FFF;text-align:center;padding:0 10px;line-height:1.3;}
+
+    /* ── Fork below-branch layout ──
+       First branch renders inline in the main phase-tasks row.
+       Additional branches hang below, connected by a left border + upward connector. */
+    .fork-below-group{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding-bottom:4px;
+      border-left:2px solid var(--arrow);position:relative;}
+    /* Upward connector line — height set via JS --conn-top */
+    .fork-below-group::before{content:'';position:absolute;left:-2px;
+      top:calc(-1 * var(--conn-top,40px));
+      width:2px;height:var(--conn-top,40px);
+      background:var(--arrow);}
+    .fork-below-branch{display:flex;flex-direction:column;}
+    .fork-below-row{display:flex;align-items:center;}
+    /* First branch: inline wrapper with label floating above, no extra arrows */
+    .fork-first-branch{display:flex;align-items:center;position:relative;}
+    .fork-first-label{position:absolute;top:-20px;left:0;font-size:8px;font-weight:800;
+      color:#AAA;text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;}
+    .fork-point{width:0;height:0;display:inline-block;vertical-align:middle;}
+    .fork-stem{width:2px;background:var(--arrow);flex-shrink:0;}
+
+    /* Fork branches — column layout; label rows sit above each branch row */
+    .fork-branches{display:flex;flex-direction:column;gap:0;}
+    .fork-branch-group{display:flex;flex-direction:column;}
+    .fork-branch-label-row{font-size:8px;font-weight:800;color:#AAA;text-transform:uppercase;
+      letter-spacing:.6px;padding:8px 0 3px 36px;min-height:28px;white-space:nowrap;}
+    .fork-branch{display:flex;align-items:center;padding-bottom:10px;}
+    .fork-branch:last-of-type{padding-bottom:10px;}
+
+    .fork-lead{width:22px;height:2px;
+      background:linear-gradient(to right,var(--arrow) calc(100% - 7px),transparent calc(100% - 7px));
+      flex-shrink:0;position:relative;margin:0 10px 0 0;}
+    .fork-lead::after{content:'';position:absolute;right:0;top:-4px;
+      border-left:7px solid var(--arrow);border-top:5px solid transparent;border-bottom:5px solid transparent;}
+
+    /* Fork spacer (alignment equaliser) */
+    .fork-spacer{flex-shrink:0;height:2px;}
+
+    /* Fork merge (right side) */
+    .fork-merge-lead{width:18px;height:2px;background:var(--arrow);flex-shrink:0;position:relative;align-self:center;margin-left:4px;}
+    .fork-merge-lead::after{content:'';position:absolute;right:0;top:-4px;
+      border-left:7px solid var(--arrow);border-top:5px solid transparent;border-bottom:5px solid transparent;}
+
+    /* ── Tooltip ── */
+    #tooltip{position:fixed;background:#1A1A2E;color:#FFF;border-radius:10px;padding:10px 14px;
+      font-family:var(--font);max-width:280px;pointer-events:none;z-index:9999;opacity:0;
+      transition:opacity .12s;box-shadow:0 8px 28px rgba(0,0,0,.3);}
+    #tooltip.show{opacity:1;}
+    #tooltip .tt-t{font-size:13px;font-weight:800;margin-bottom:3px;}
+    #tooltip .tt-o{font-size:9px;font-weight:700;opacity:.5;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+    #tooltip .tt-d{font-size:11px;font-weight:400;line-height:1.55;opacity:.88;}
+
+    /* ── Legend / Acronyms ── */
+    .legend{background:#FFF;border-top:2px solid #E8E8E8;padding:12px 24px;flex-shrink:0;}
+    .leg-head,.acr-head{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#999;margin-bottom:8px;}
+    .leg-items{display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;}
+    .leg-item{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:#333;}
+    .l-sw{width:22px;height:15px;border-radius:3px;flex-shrink:0;}
+    .l-sw.hex{clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);border-radius:0;width:14px;height:16px;}
+    .acronyms{background:#F0F0F2;border-top:1px solid #E0E0E0;padding:10px 24px 14px;flex-shrink:0;}
+    .acr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 18px;}
+    .acr-item{font-size:10.5px;color:#555;} .acr-item strong{color:#1A1A2E;font-weight:800;}
+
+    /* ════════════ EDITOR STYLES ════════════ */
+    .editor-drawer{width:0;overflow:hidden;transition:width .3s ease;border-left:2px solid #E0E0E0;
+      background:#FAFAFA;display:flex;flex-direction:column;flex-shrink:0;}
+    .editor-drawer.open{width:460px;overflow:visible;}
+    .ed-hdr{background:#1A1A2E;padding:14px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;height:54px;}
+    .ed-hdr-title{color:#FFF;font-size:13px;font-weight:800;flex:1;}
+    .ed-hdr-sub{color:rgba(255,255,255,.4);font-size:10px;font-weight:600;}
+    .btn-export{padding:5px 12px;background:#F5A623;border:none;border-radius:7px;
+      font-family:var(--font);font-size:11px;font-weight:800;color:#1A0E00;cursor:pointer;transition:filter .15s;white-space:nowrap;}
+    .btn-export:hover{filter:brightness(1.08);}
+    .ed-body{display:flex;flex:1;overflow:hidden;}
+
+    /* Sidebar */
+    .ed-sb{width:195px;border-right:1px solid #E8E8E8;overflow-y:auto;flex-shrink:0;background:#FFF;}
+    .ed-sb::-webkit-scrollbar{width:3px;} .ed-sb::-webkit-scrollbar-thumb{background:#CCC;border-radius:2px;}
+    .sb-sec{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#AAA;padding:10px 12px 5px;}
+    .sb-phase{border-bottom:1px solid #F2F2F2;}
+    .sb-ph-hdr{display:flex;align-items:center;gap:5px;padding:7px 8px 7px 12px;cursor:pointer;transition:background .12s;user-select:none;}
+    .sb-ph-hdr:hover,.sb-ph-hdr.sel{background:#F0F4FF;}
+    .sb-chev{font-size:8px;color:#AAA;flex-shrink:0;width:10px;transition:transform .15s;}
+    .sb-chev.open{transform:rotate(90deg);}
+    .sb-ph-name{font-size:10.5px;font-weight:700;flex:1;line-height:1.3;}
+    .sb-tasks{display:none;} .sb-tasks.open{display:block;}
+    .sb-task{padding:4px 8px 4px 26px;font-size:10px;font-weight:600;color:#555;cursor:pointer;
+      transition:background .1s;border-left:3px solid transparent;display:flex;align-items:center;gap:5px;}
+    .sb-task:hover{background:#F5F5F5;color:#1A1A2E;}
+    .sb-task.sel{background:#EEF2FF;color:#1A1A2E;border-left-color:#1565C0;}
+    .sb-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+    .sb-lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;}
+    .sb-fork-lbl{padding:4px 8px 4px 20px;font-size:8.5px;font-weight:800;color:#888;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .1s;border-left:3px solid transparent;}
+    .sb-fork-lbl:hover{background:#F0F5FF;color:#1565C0;}
+    .sb-fork-lbl.sel{background:#EEF2FF;color:#1565C0;border-left-color:#1565C0;}
+    .sb-fork-lbl-text{flex:1;}
+    .sb-fork-lbl-icon{font-size:9px;opacity:0;transition:opacity .1s;}
+    .sb-fork-lbl:hover .sb-fork-lbl-icon{opacity:1;}
+    .sb-add{padding:4px 8px 4px 26px;font-size:10px;font-weight:700;color:#1565C0;cursor:pointer;display:flex;align-items:center;gap:4px;}
+    .sb-add:hover{background:#F0F5FF;}
+    .sb-addon-row{display:flex;align-items:center;gap:7px;padding:6px 12px;cursor:pointer;transition:background .1s;border-left:3px solid transparent;}
+    .sb-addon-row:hover{background:#F5F5F5;}
+    .sb-addon-row.sel{background:#EEF2FF;border-left-color:#1565C0;}
+    .sb-addon-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+    .sb-addon-name{font-size:10.5px;font-weight:700;flex:1;}
+    .sb-add-ph{padding:8px 12px;font-size:10.5px;font-weight:700;color:#1565C0;cursor:pointer;
+      display:flex;align-items:center;gap:5px;border-top:1px solid #F0F0F0;}
+    .sb-add-ph:hover{background:#F0F5FF;}
+
+    /* Main form */
+    .ed-main{flex:1;overflow-y:auto;padding:18px;}
+    .ed-main::-webkit-scrollbar{width:3px;} .ed-main::-webkit-scrollbar-thumb{background:#CCC;border-radius:2px;}
+    .ed-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;height:180px;color:#CCC;font-size:13px;font-weight:600;gap:6px;}
+    .ed-ph span{font-size:26px;}
+    .f-title{font-size:14px;font-weight:800;color:#1A1A2E;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+    .f-tdot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+    .f-grp{margin-bottom:12px;}
+    .f-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#888;margin-bottom:4px;display:block;}
+    .f-in,.f-sel,.f-ta{width:100%;padding:7px 9px;border:1.5px solid #E0E0E0;border-radius:7px;
+      font-family:var(--font);font-size:12px;font-weight:600;color:#1A1A2E;background:#FFF;outline:none;transition:border-color .15s;}
+    .f-in:focus,.f-sel:focus,.f-ta:focus{border-color:#1565C0;}
+    .f-ta{resize:vertical;min-height:72px;line-height:1.5;}
+    .f-row{display:flex;gap:8px;} .f-row .f-grp{flex:1;}
+    .type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+    .type-opt{padding:6px 8px;border-radius:6px;font-size:9.5px;font-weight:800;color:#FFF;cursor:pointer;
+      text-align:center;opacity:.5;transition:opacity .15s,transform .1s;border:2px solid transparent;user-select:none;}
+    .type-opt:hover{opacity:.8;}
+    .type-opt.sel{opacity:1;border-color:rgba(255,255,255,.6);transform:scale(1.03);}
+    .type-opt.hex-opt{clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);border-radius:0;padding:10px 4px;font-size:8.5px;}
+    .f-div{height:1px;background:#EEE;margin:16px 0;}
+    .at-sec{margin-bottom:10px;}
+    .at-hdr{display:flex;align-items:center;gap:7px;margin-bottom:7px;}
+    .at-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+    .at-lbl{font-size:10.5px;font-weight:800;flex:1;}
+    .btn-add-at{font-size:10px;font-weight:700;color:#1565C0;background:none;border:none;cursor:pointer;font-family:var(--font);padding:2px 5px;border-radius:4px;}
+    .btn-add-at:hover{background:#EEF2FF;}
+    .at-row{display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:6px 8px;
+      background:#FFF;border:1.5px solid #E8E8E8;border-radius:6px;}
+    .at-text{flex:1;font-size:10.5px;font-weight:600;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .btn-at-ed,.btn-at-rm{font-size:11px;background:none;border:none;cursor:pointer;color:#CCC;padding:1px 3px;}
+    .btn-at-ed:hover{color:#1565C0;} .btn-at-rm:hover{color:#E53935;}
+    .f-actions{display:flex;gap:7px;margin-top:16px;padding-top:14px;border-top:1px solid #EEE;}
+    .btn-sv{padding:8px 18px;background:#1A1A2E;color:#FFF;border:none;border-radius:7px;
+      font-family:var(--font);font-size:11.5px;font-weight:800;cursor:pointer;flex:1;transition:background .15s;}
+    .btn-sv:hover{background:#2D2D4E;}
+    .btn-del{padding:8px 12px;background:none;color:#E53935;border:1.5px solid #FFCDD2;border-radius:7px;
+      font-family:var(--font);font-size:10.5px;font-weight:700;cursor:pointer;transition:all .15s;}
+    .btn-del:hover{background:#FFEBEE;border-color:#E53935;}
+    .btn-mv{padding:8px 9px;background:none;color:#888;border:1.5px solid #E0E0E0;border-radius:7px;
+      font-family:var(--font);font-size:12px;cursor:pointer;transition:all .15s;}
+    .btn-mv:hover{background:#F5F5F5;color:#333;}
+    .sub-form{background:#F8F8F8;border:1.5px solid #E0E0E0;border-radius:7px;padding:12px;margin-top:7px;}
+    .sub-title{font-size:10px;font-weight:800;color:#666;margin-bottom:8px;}
+    .btn-sub-sv{padding:5px 12px;background:#1565C0;color:#FFF;border:none;border-radius:5px;
+      font-family:var(--font);font-size:10.5px;font-weight:700;cursor:pointer;}
+    .btn-sub-cn{padding:5px 10px;background:none;color:#888;border:1.5px solid #DDD;border-radius:5px;
+      font-family:var(--font);font-size:10.5px;font-weight:700;cursor:pointer;}
+    .col-row{display:flex;align-items:center;gap:8px;}
+    .col-inp{width:42px;height:32px;border:1.5px solid #E0E0E0;border-radius:5px;padding:2px;cursor:pointer;}
+
+    /* Fork editor */
+    .fork-branch-ed{border:1.5px solid #E8E8E8;border-radius:7px;padding:10px;margin-bottom:8px;background:#FFF;}
+    .fork-branch-ed-hdr{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+    .fork-branch-ed-label{font-size:11px;font-weight:700;flex:1;}
+    .btn-br-rm{font-size:12px;background:none;border:none;cursor:pointer;color:#CCC;}
+    .btn-br-rm:hover{color:#E53935;}
+    .btn-add-br{padding:5px 10px;background:none;color:#1565C0;border:1.5px solid #C5D8FF;border-radius:6px;
+      font-family:var(--font);font-size:10.5px;font-weight:700;cursor:pointer;width:100%;margin-top:4px;}
+    .btn-add-br:hover{background:#F0F5FF;}
+  </style>
+</head>
+<body>
+<div id="tooltip"><div class="tt-t" id="ttT"></div><div class="tt-o" id="ttO"></div><div class="tt-d" id="ttD"></div></div>
+
+<div class="app">
+  <!-- Chart section -->
+  <div class="chart-section">
+    <header class="page-header">
+      <div class="hdr-badge">DVM</div>
+      <div><div class="hdr-title">Onboarding Workflow</div><div class="hdr-sub">New Core Retailer · Digital Visual Merchandising</div></div>
+      <div class="hdr-hint">Hover tasks for details · Scroll to explore</div>
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="setZoom(-.15)">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="zoom-btn" onclick="setZoom(.15)">+</button>
+        <button class="zoom-btn" style="width:auto;padding:0 7px;font-size:10px;" onclick="resetZoom()">⟳</button>
+      </div>
+      <button class="btn-edit-wf" id="btnEdit" data-editor-only onclick="toggleEditor()">✏ Edit</button>
+    </header>
+
+    <div class="addon-bar">
+      <div class="ab-label">Add-ons</div>
+      <div class="addon-toggles" id="addonToggles"></div>
+      <button class="addon-clear" id="addonClear">Clear all</button>
+    </div>
+
+    <div class="flow-scroll">
+      <div id="flowCanvas">
+        <div class="flow-row" id="flowRow"></div>
+      </div>
+    </div>
+
+    <div class="legend"><div class="leg-head">Legend</div><div class="leg-items" id="legItems"></div></div>
+    <div class="acronyms"><div class="acr-head">Acronyms</div><div class="acr-grid" id="acrGrid"></div></div>
+  </div>
+
+  <!-- Editor drawer -->
+  <div class="editor-drawer" id="editorDrawer" data-editor-only>
+    <div class="ed-hdr">
+      <div><div class="ed-hdr-title">Edit Workflow</div><div class="ed-hdr-sub">Changes update the chart live</div></div>
+      <button class="btn-export" onclick="exportChart()">⬇ Export HTML</button>
+    </div>
+    <div class="ed-body">
+      <div class="ed-sb" id="edSb"></div>
+      <div class="ed-main" id="edMain"><div class="ed-ph"><span>✏️</span>Select a phase or task to edit</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* DATA_START */
+let PHASES = [
+  {
+    "label": "Opportunity Identified",
+    "tasks": [
+      {
+        "text": "Opportunity Identified",
+        "type": "csi",
+        "owner": "BD/SE",
+        "detail": "BD, SE and/or CSMs identify and prospect potential DVM candidates from their accounts. They are not actively pitching or making commitments at this stage.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "+ CSM Identifies Opportunities",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": "CSM will be able to drive new opportunities."
+            }
+          ]
+        }
+      },
+      {
+        "text": "Post in #dvm-amp-superhighway",
+        "type": "csi",
+        "owner": "BD / CSM",
+        "detail": "Once a potential partner is identified, BD/CSM posts an Opportunity Summary using the Opportunity Template in #dvm-amp-superhighway, tagging Sales Engineering (Audrey Chan) and Customer Success (Alex Saltmarsh)",
+        "addons": {
+          "nativex": [
+            {
+              "text": "Media Case & Salesforce Opp Submitted",
+              "owner": "BD",
+              "type": "csi",
+              "detail": "BD submits a Media Case and Salesforce Opportunity for Performance Marketing to get a sense of scale."
+            }
+          ],
+          "clickup-journey": [
+            {
+              "text": "Opportunity Trigger",
+              "owner": "CSI",
+              "type": "csi",
+              "detail": "Post triggers creation of Clickup space."
+            }
+          ],
+          "amp-to-dvm": [
+            {
+              "text": "CSM Posts in Superhighway",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": "For existing production partners, CSMs may post in the #dvm-amp-superhighway channel"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "label": "Pre-Pitch",
+    "tasks": [
+      {
+        "text": "CSI Assigned",
+        "type": "csi",
+        "owner": "Manager, CS",
+        "detail": "Manager, CS assigns a CSI to the opportunity.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "Existing CSI(s) Looped In",
+              "owner": "Manager, CS",
+              "type": "csi",
+              "detail": "If a CSI has been involved previously but on a different product, it may be worth meeting to align on cross-product learnings with the CSM."
+            }
+          ]
+        }
+      },
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Pitch Prep",
+            "tasks": [
+              {
+                "text": "Pre-Pitch Kickoff Booked",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI to book. The Pre-Pitch Kickoff includes SE, BD and CSI and is intended to be prep for the DVM pitch.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM Added to Pre-Pitch Kickoff",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "If an account has an existing CSM, they will be included in the pre-pitch kickoff"
+                    }
+                  ],
+                  "clickup-journey": [
+                    {
+                      "text": "Clickup auto-books pre-pitch kickoff",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": ""
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Pre-Pitch Kickoff Held",
+                "type": "csi",
+                "owner": "SE, BD, CSI",
+                "detail": "SE is responsible for collecting all relevant information to drive the pitch and get alignment on pricing.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "SE Consults CSM on Content Strategy",
+                      "type": "csi",
+                      "owner": "SE",
+                      "detail": "For AMP → DVM onboardings: SE should consult with CSM on content strategy and approach during the pre-pitch kickoff."
+                    }
+                  ],
+                  "new-feature": [
+                    {
+                      "text": "New Feature Feasibility Assessment",
+                      "owner": "CSI, SE, PM, PD, VD",
+                      "type": "csi",
+                      "detail": "After the pre-pitch kickoff, if a new feature is requested, a separate session will  be booked with CSI, SE, PM, PD and VD to assess feasibility. CSI to book. SE to communicate decision back to BD."
+                    }
+                  ],
+                  "clickup-journey": [
+                    {
+                      "text": "Pre-Pitch Meeting Note Generation",
+                      "owner": "Team",
+                      "type": "csi",
+                      "detail": "Gemini notes from kickoff meeting are added into Clickup and disseminated into fields. CSI to QA."
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Pitch Booked",
+                "type": "csi",
+                "owner": "BD / CSM",
+                "detail": "BD books pitch with retailer including SE, BD, CSI and CSM/PT if applicable.",
+                "addons": {
+                  "clickup-journey": [
+                    {
+                      "text": "Pitch Notes",
+                      "owner": "Team",
+                      "type": "csi",
+                      "detail": "Ensure Gemini Notes/Gong is turned on so Clickup can pull call info into Fields"
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Pitch Deck Created",
+                "type": "csi",
+                "owner": "SE",
+                "detail": "SE creates Pitch Deck with support from CSI. Mocks may be created prior to pitch with approval from the VD Manager, SE Manager and Product Manager.",
+                "addons": {
+                  "new-feature": [
+                    {
+                      "text": "PM/PD Review Deck for New Feature Accuracy",
+                      "type": "pm",
+                      "owner": "SE",
+                      "detail": "SE consults with Product and Product Design when building the pitch deck to ensure new features are communicated correctly."
+                    }
+                  ],
+                  "clickup-journey": [
+                    {
+                      "text": "Pitch Deck Added to Clickup",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "Pitch deck added to pitch deck field in clickup manually."
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "label": "CSI Onboarding Groundwork",
+            "tasks": [
+              {
+                "text": "CSG Ticket Created",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI files CSG Ticket for the Opportunity using DVM Ticket Type.",
+                "addons": {
+                  "clickup-journey": [
+                    {
+                      "text": "CSG ticket created automatically",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "Ticket created based on fields in Clickup"
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Confluence Page Created",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI creates Retailer Confluence Hub and populates it with information from the pre-pitch kickoff.",
+                "addons": {
+                  "clickup-journey": [
+                    {
+                      "text": "Confluence Page created automatically",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "Automations create and populate Retailer Confluence Hub/Onboarding Page"
+                    }
+                  ],
+                  "amp-to-dvm": [
+                    {
+                      "text": "Build page off existing Retailer Hub",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "If retailer hub already exists from previous implementations, create onboarding page under existing one."
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Onboarding Channel Created",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI creates Retailer Onboarding Channel and adds initial members: Rachel, PM DVM, PD, SE, BD. Managers: CS, PT, CP, VD, Eng + Media Science and PE if NativeX distribution.",
+                "addons": {
+                  "nativex": [
+                    {
+                      "text": "+ Add Performance Marketing to Channel",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "Also add Performance Marketing manager and specialist."
+                    }
+                  ],
+                  "amp-to-dvm": [
+                    {
+                      "text": "+ Add CSM to Channel",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "If existing AMP retailer, add to CSM to channel as well"
+                    }
+                  ],
+                  "clickup-journey": [
+                    {
+                      "text": "Onboarding Channel created automatically",
+                      "owner": "CSI",
+                      "type": "csi",
+                      "detail": "Workflow creates onboarding channel for retailer."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "Pitch",
+    "tasks": [
+      {
+        "text": "DVM Pitched to Retailer",
+        "type": "external",
+        "owner": "SE",
+        "detail": "SE, CSI and BD attend pitch. SE pitches DVM, gathers key business objectives and KPIs, showcases the possible experience, and presents pricing/minimum spend requirements. CSI may do some Discovery if only a light pitch is required.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "Pitch becomes more of a Discovery",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": "CSM to run Discovery in majority of cases, except in complex/long onboardings when CSI should be looped in."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "label": "Post-Pitch",
+    "tasks": [
+      {
+        "text": "Post-Pitch Followups with Retailer",
+        "type": "external",
+        "owner": "BD",
+        "detail": "BD is responsible for post-pitch comms and follow-ups. Sent within 24 hours. SE and CSI cc'd on all post-pitch DVM comms.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "CSM Responsible for Post-Pitch Follow Ups with Retailer",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": ""
+            }
+          ]
+        }
+      },
+      {
+        "text": "Pitch Recording Shared with Internal Teams",
+        "type": "csi",
+        "owner": "CSI",
+        "detail": "CSI shares Pitch recording via Gong in the channel and in Retailer Confluence Hub, tagging PM. Clickup/Confluence updated with new information from pitch by CSI.",
+        "addons": {
+          "clickup-journey": [
+            {
+              "text": "Pitch Auto-Shared in Channel",
+              "owner": "CSI",
+              "type": "csi",
+              "detail": "Clickup detects Gong call for Pitch (or added by CSI) and shared that field to the retailer onboarding channel once available."
+            }
+          ]
+        }
+      },
+      {
+        "text": "Retailer Shares Data",
+        "type": "checkpoint",
+        "owner": "Retailer",
+        "detail": "KEY CHECK POINT: Once the retailer has shared brand guidelines and data, this is the go-ahead signal for CSI to begin kicking off the opportunity with internal teams.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "If existing customer, we already have the data. Skip step.",
+              "owner": "PT",
+              "type": "pt",
+              "detail": "If existing customer, we already have the data. Skip step."
+            }
+          ]
+        }
+      },
+      {
+        "text": "Team Members Assigned",
+        "type": "csi",
+        "owner": "Managers",
+        "detail": "CSI posts in retailer DVM channel requesting that Managers tag in assigned individuals.",
+        "addons": {
+          "nativex": [
+            {
+              "text": "Media Science & PE ICs Assigned",
+              "type": "csi",
+              "owner": "Managers",
+              "detail": "For NativeX: Media Science and PE Managers add their Individual Contributors to the onboarding channel."
+            }
+          ]
+        }
+      },
+      {
+        "text": "Data Sample Shared Internally",
+        "type": "csi",
+        "owner": "CSI",
+        "detail": "CSI shares data sample in Retailer Onboarding Channel, tagging PT specifically."
+      },
+      {
+        "text": "PT Pre-Vets Data",
+        "type": "pt",
+        "owner": "PT",
+        "detail": "PT completes the Data Overview Document prior to the IKO."
+      },
+      {
+        "text": "IKO Booked & Held",
+        "type": "csi",
+        "owner": "CSI",
+        "detail": "IKO brings all required teams together to understand the opportunity and initial scope. CSI ensures alignment on scope, delivery timelines, requirements, and roles.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "CP Knowledge Share",
+              "type": "csi",
+              "owner": "CP / CSI",
+              "detail": "AMP → DVM ONLY: A session led by Content Production with PM and DVMR Eng to provide an overview of current operational processes, retailer-specific nuances, risk items and SLAs."
+            }
+          ]
+        }
+      },
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Mock Creation",
+            "tasks": [
+              {
+                "text": "Mock RCR Ticket Filed",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI posts in #dvm-visualdesign following the IKO, then files DVM mock ticket on the RCR board. Design to create mock according to VD SLAs (14-17 days for DVM Flyer mock, 8 days for DVM Module, including revisions).",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSI Consults Heavily with CSM",
+                      "type": "csi",
+                      "owner": "CSI",
+                      "detail": "For AMP → DVM: CSI should consult heavily with CSM when scoping and filing the Mock RCR Ticket."
+                    }
+                  ],
+                  "new-feature": [
+                    {
+                      "text": "PM & PD Tagged on Mock Ticket",
+                      "type": "pm",
+                      "owner": "CSI",
+                      "detail": "For new feature onboardings: Product and Product Design should be tagged into the mock ticket."
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Mock Created",
+                "owner": "VD",
+                "type": "vd",
+                "detail": "VD creates mock based on Mock RCR ticket, reviewing existing retailer experiences and brand guidelines."
+              },
+              {
+                "text": "Internal Mock Approval",
+                "owner": "Team",
+                "type": "vd",
+                "detail": "Mock signed off on by:\nPM/EM: for technical feasibility\nPT: for data availability to execute\nCSI: for adherence to scope/retailers' goals",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "+ CSM Sign off",
+                      "owner": "Team",
+                      "type": "vd",
+                      "detail": "CSM sign off will be essential to ensure it meets retailer goals"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "label": "Data Ingestion",
+            "tasks": [
+              {
+                "text": "Data Source Mapping",
+                "type": "pt",
+                "owner": "PT",
+                "detail": "PT maps data source to dynamic canvas fields, informing mock creation and determining which DVM capabilities the data can support."
+              },
+              {
+                "text": "Feed Ingestion Ticket Filed",
+                "type": "feed",
+                "owner": "PT",
+                "detail": "PT files ticket with AMP team for feed ingestion or ingesting new fields and adds ticket to Confluence page."
+              },
+              {
+                "text": "Feed Ingestion Work",
+                "type": "feed",
+                "owner": "Feed Ingestion Team",
+                "detail": "AMP team executes feed ingestion against PT's data mapping. This may continue throughout the Discovery and Solution Building Phases."
+              },
+              {
+                "text": "Item Feed Script QA",
+                "type": "pt",
+                "owner": "PT",
+                "detail": "Once feed ingestion is complete, PT checks the item feed scripts in Github to ensure mapping is as expected."
+              }
+            ]
+          },
+          {
+            "label": "Digital Formats Eng",
+            "tasks": [
+              {
+                "text": "Initial Planning Session",
+                "owner": "PM",
+                "type": "pm",
+                "detail": "Lana to add details"
+              }
+            ]
+          },
+          {
+            "label": "Onboarding Groundwork",
+            "tasks": [
+              {
+                "text": "Discovery Booked",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI books Discovery session with retailer. 45 min for standard, 1 hour for complex. BD and PT added.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM books Discovery",
+                      "owner": "CSM",
+                      "type": "csi",
+                      "detail": "If an onboarding is not complex, a CSM may run Discovery to avoid introducing too many new faces externally. They should consult heavily with CSI to ensure all scope is being captured."
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Weekly Internal Meetings Booked",
+                "owner": "CSI",
+                "type": "csi",
+                "detail": ""
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "Discovery",
+    "tasks": [
+      {
+        "text": "Discovery Deck Populated",
+        "type": "csi",
+        "owner": "CSI / PT",
+        "detail": "PT identifies available and missing data pieces. CSI fills in the remainder of confirmed/missing scope pieces.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "CSM Sign Off on Discovery Deck",
+              "type": "csi",
+              "owner": "CSI",
+              "detail": "For AMP → DVM: CSM should have sign off on the Discovery Deck before presenting to the retailer."
+            }
+          ]
+        }
+      },
+      {
+        "text": "Discovery Meeting",
+        "type": "external",
+        "owner": "CSI, PT",
+        "detail": "CSI leads Discovery with PT support. CSI ensures alignment on what the retailer expects vs what can be delivered.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "CSM Leads Discovery",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": ""
+            }
+          ]
+        }
+      },
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Visual Track",
+            "tasks": [
+              {
+                "text": "Mock Shared with Retailer",
+                "type": "vd",
+                "owner": "Retailer / CSI",
+                "detail": "CSI shares retailer feedback in the mock ticket. VD updates mocks. Once approved, CSI informs the channel.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM Shares Mock and Collects Feedback",
+                      "owner": "CSM",
+                      "type": "csi",
+                      "detail": ""
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Mock Feedback/Revisions",
+                "owner": "VD, CSI",
+                "type": "vd",
+                "detail": "CSI shared revisions/feedback internally on RCR ticket and in channel if significant. VD to adjust mock to reflect retailer requests"
+              },
+              {
+                "text": "Mock Approved",
+                "owner": "Retailer",
+                "type": "vd",
+                "detail": "Retailer approves mock"
+              }
+            ]
+          },
+          {
+            "label": "Data Track",
+            "tasks": [
+              {
+                "text": "Data Scoping",
+                "type": "pt",
+                "owner": "PT",
+                "detail": "PT validates requested feature feasibility against data availability and ensures all mandatory data is available."
+              }
+            ]
+          },
+          {
+            "label": "Full Project Scoping",
+            "tasks": [
+              {
+                "text": "Onboarding Scoping",
+                "owner": "Team",
+                "type": "csi",
+                "detail": "CSI responsible for establishing scope with retailer during discovery and updating internal teams/understanding feasbility."
+              },
+              {
+                "text": "Final Scope of Work - Internal Approval",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI prepares a scope deck outlining agreed scope, timelines, and deliverables. Cross-functional team sign off obtained before presenting externally."
+              },
+              {
+                "text": "Rollout Plan Confirmed",
+                "type": "pm",
+                "owner": "PM",
+                "detail": "PM shares final timelines for DVMR work completion and any potential staggered rollouts. Go Live date confirmed here."
+              },
+              {
+                "text": "Scope Presented to Retailer",
+                "type": "external",
+                "owner": "CSI",
+                "detail": "CSI shares Scope Alignment Deck with retailer. SLAs and revision processes established.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM to present scope and obtain sign off",
+                      "owner": "CSM",
+                      "type": "csi",
+                      "detail": ""
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Scope Sign Off from Retailer",
+                "type": "checkpoint",
+                "owner": "Retailer",
+                "detail": "KEY CHECK-POINT: Retailer provides verbal or written sign off on scope to CSI. CSI notifies team in retailer onboarding channel."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "Solution Building",
+    "tasks": [
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Visual Track",
+            "tasks": [
+              {
+                "text": "Dynamic Canvas RCR Ticket Filed",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI files RCR ticket for Dynamic Canvas build and shares in retailer channel, #dvm-visual-design, and the Confluence Hub."
+              },
+              {
+                "text": "Mocks Built into Dynamic Canvas",
+                "type": "vd",
+                "owner": "VD",
+                "detail": "VD builds approved mocks in Dynamic Canvas environment and completes preliminary testing."
+              },
+              {
+                "text": "Dynamic Canvas Preliminary Testing",
+                "owner": "VD/DF",
+                "type": "vd",
+                "detail": "Design tests dynamic canvas using internal tools. Collaborates with DF Eng team and PT."
+              }
+            ]
+          },
+          {
+            "label": "Product/Eng Track",
+            "tasks": [
+              {
+                "text": "DR Ticket Filed",
+                "type": "pm",
+                "owner": "PM",
+                "detail": "PM files a DR ticket for the DVMR team and shares in retailer onboarding channel and Retailer Confluence Hub."
+              },
+              {
+                "text": "DVM Publication Rendered",
+                "type": "dvmr",
+                "owner": "DVMR Eng",
+                "detail": "DVMR Eng combines retailer data from Curator and templates from Dynamic Canvas through the Publication Builder."
+              },
+              {
+                "text": "Platforms Testing",
+                "type": "dvmr",
+                "owner": "DVMR Eng",
+                "detail": "DVMR tests in Hosted, NativeX, Flipp App and Flipp Web environments. PM flags any major issues."
+              },
+              {
+                "text": "Beacon Validation",
+                "type": "dvmr",
+                "owner": "DVMR / PA / DET",
+                "detail": "DVMR validates beacons in conjunction with Product Analytics and DET."
+              },
+              {
+                "text": "Production Testing",
+                "type": "dvmr",
+                "owner": "DVMR Eng",
+                "detail": "DVMR tests in Production environment. PM flags any major issues that may cause a go live delay."
+              },
+              {
+                "text": "Preview Shared with Retailer",
+                "type": "external",
+                "owner": "CSI",
+                "detail": "CSI presents the sample publication with the retailer prior to go-live. Not a feedback session.",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM to Share Preview",
+                      "owner": "CSM",
+                      "type": "csi",
+                      "detail": ""
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "label": "External Comms Track",
+            "tasks": [
+              {
+                "text": "Recurring External Meetings Booked",
+                "owner": "CSI",
+                "type": "external",
+                "detail": "",
+                "addons": {
+                  "amp-to-dvm": [
+                    {
+                      "text": "CSM to book or repurpose existing meetings",
+                      "owner": "CSM",
+                      "type": "csi",
+                      "detail": ""
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "CS Manager and Specialist Introduced Externally",
+                "type": "external",
+                "owner": "CSI, CSM",
+                "detail": "CSI introduces CS Specialist if necessary and, if it seems like an ongoing opportunity, also the CSM during a weekly meeting.",
+                "addons": {
+                  "new-business": [
+                    {
+                      "text": "Fadmin Setup Ticket Filed",
+                      "type": "csi",
+                      "owner": "CSI",
+                      "detail": "For new business retailers: CSI submits a ticket for Fadmin Retailer Setup."
+                    },
+                    {
+                      "text": "Fadmin Setup",
+                      "type": "csi",
+                      "owner": "CSD",
+                      "detail": "CSD completes Fadmin setup for the new business retailer."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "Go Live",
+    "tasks": [
+      {
+        "text": "Go Live",
+        "type": "checkpoint",
+        "owner": "DVMR / PM",
+        "detail": "KEY CHECK-POINT: DVM Eng team ensures the initial launch goes live on time. CSI and PT should both be added to the launch party."
+      },
+      {
+        "text": "Go Live Internal Announcement",
+        "type": "pm",
+        "owner": "PM",
+        "detail": "PM sends a message in the retailer onboarding channel confirming the publication is live."
+      },
+      {
+        "text": "Go Live External Announcement",
+        "type": "csi",
+        "owner": "CSI",
+        "detail": "CSI sends email to retailer on day of go-live with screenshots and upcoming next steps.",
+        "addons": {
+          "amp-to-dvm": [
+            {
+              "text": "CSM to Share Externally",
+              "owner": "CSM",
+              "type": "csi",
+              "detail": ""
+            }
+          ]
+        }
+      },
+      {
+        "text": "Live Publication QA",
+        "type": "dvmr",
+        "owner": "DVMR",
+        "detail": "DVMR quality controls the DVM content and monitors for bugs, rendering issues, and UX issues."
+      }
+    ]
+  },
+  {
+    "label": "Post-Go Live",
+    "tasks": [
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Troubleshooting Track",
+            "tasks": [
+              {
+                "text": "Post-Go Live Troubleshooting",
+                "type": "dvmr",
+                "owner": "DVMR Eng",
+                "detail": "DVMR monitors for bugs, rendering issues, and UX issues. Issues shared in channel with resolution timelines."
+              }
+            ]
+          },
+          {
+            "label": "Reporting Track",
+            "tasks": [
+              {
+                "text": "Assessing Results",
+                "type": "csi",
+                "owner": "PA/CSM",
+                "detail": "CSMs report against predetermined KPIs and existing reporting responsibilities."
+              },
+              {
+                "text": "Initial Reporting (Internal)",
+                "type": "pa",
+                "owner": "PA / CSM",
+                "detail": "CSM books internal meeting after 4 weeks of DVM production to review initial results."
+              },
+              {
+                "text": "Initial Reporting (External)",
+                "type": "external",
+                "owner": "CSM",
+                "detail": "CSM books external meeting with retailer to review DVM results and discuss next steps."
+              }
+            ]
+          },
+          {
+            "label": "Onboarding Assessment Track",
+            "tasks": [
+              {
+                "text": "Onboarding Retro (Internal)",
+                "type": "csi",
+                "owner": "CSI",
+                "detail": "CSI leads an internal retro to assess learnings and improve ways of working."
+              },
+              {
+                "text": "Onboarding Retro (External)",
+                "type": "csi",
+                "owner": "CSM",
+                "detail": "CSM leads an informal external discussion on campaign performance, production process, and product capabilities."
+              },
+              {
+                "text": "CSI → CSM Handoff",
+                "type": "csi",
+                "owner": "CSI / CSM",
+                "detail": "Final handoff from CSI to CSM. CSI books time with CSM to ensure all account and DVM knowledge is transferred."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "Ongoing Support",
+    "tasks": [
+      {
+        "type": "fork",
+        "branches": [
+          {
+            "label": "Content Support",
+            "tasks": [
+              {
+                "text": "Ongoing Production Support",
+                "type": "csi",
+                "owner": "CS Specialist",
+                "detail": "Managing workflow throughout the go live period, ensuring content updates correctly."
+              },
+              {
+                "text": "Advisory & Experience Optimizations",
+                "type": "csi",
+                "owner": "CSM",
+                "detail": "CSMs identify areas for content and process improvements. Perform advisory sessions during QBR/MBR."
+              },
+              {
+                "text": "Drive Retention & Upselling",
+                "type": "csi",
+                "owner": "CSM",
+                "detail": "CSM maintains Customer Health Scores, proactively identifies upselling opportunities, drives Adoption."
+              },
+              {
+                "text": "Market Insights",
+                "type": "csi",
+                "owner": "CSM / VD",
+                "detail": "Work with internal teams to build insights based on first party Flipp data and external market insights."
+              }
+            ]
+          },
+          {
+            "label": "Technical Support",
+            "tasks": [
+              {
+                "text": "Ongoing Technical Support",
+                "type": "pt",
+                "owner": "PT",
+                "detail": "Supporting new feature/capability integrations. CSM identifies opportunities, PT determines the solution."
+              }
+            ]
+          },
+          {
+            "label": "Media Support",
+            "tasks": [
+              {
+                "text": "Ongoing Media Support",
+                "type": "csi",
+                "owner": "Performance Marketing/BD",
+                "detail": "Support ongoing investment conversations, identify upsell opportunities, build media plans."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+];
+
+let ADDONS = [
+  {
+    "id": "nativex",
+    "label": "NativeX",
+    "color": "#E65100"
+  },
+  {
+    "id": "amp-to-dvm",
+    "label": "Existing Production Customer",
+    "color": "#0277bd"
+  },
+  {
+    "id": "new-feature",
+    "label": "New Feature",
+    "color": "#6A1B9A"
+  },
+  {
+    "id": "new-business",
+    "label": "New Business",
+    "color": "#2E7D32"
+  },
+  {
+    "id": "clickup-journey",
+    "label": "Clickup Journey",
+    "color": "#c115a1"
+  },
+  {
+    "id": "dynamic-module",
+    "label": "Dynamic Module",
+    "color": "#8515c1"
+  }
+];
+/* DATA_END */
+
+const TC = { csi:"#F5A623",sebd:"#EF6C00",perf:"#C2185B",external:"#1565C0",pt:"#7E57C2",feed:"#C5B9E8",vd:"#6A1B9A",dvmr:"#1B5E20",pm:"#00695C",pa:"#827717",checkpoint:"#B71C1C" };
+const TL = { csi:"CSI/CSM Tasks",sebd:"SE/BD Tasks",perf:"Performance Marketing",external:"External Meetings",pt:"PT Tasks",feed:"Feed Ingestion",vd:"VD Tasks",dvmr:"DF Team Tasks",pm:"PM/Eng Manager",pa:"Product Analytics",checkpoint:"Key Check-Point" };
+const LEGEND_T = ["csi","sebd","perf","external","pt","feed","vd","dvmr","pm","pa","checkpoint"];
+const ACRONYMS = [{a:"AD",f:"Account Director"},{a:"AE",f:"Account Executive"},{a:"AMP",f:"Agile Merchandising Platform"},{a:"BD",f:"Business Development Team"},{a:"CP",f:"Content Production"},{a:"CSI",f:"Customer Success Implementation"},{a:"CSM",f:"Customer Success Manager"},{a:"DF",f:"Digital Formats Engineering Team"},{a:"DVM",f:"Digital Visual Merchandising"},{a:"PA",f:"Product Analytics"},{a:"PD",f:"Product Designer"},{a:"PM",f:"Product Manager"},{a:"PT",f:"Partner Technology"},{a:"SE",f:"Sales Engineer"},{a:"VD",f:"Visual Design"}];
+
+const activeAddons = new Set();
+let ZOOM = 1.0;
+let editorOpen = false;
+let selectedItem = null;
+
+/* ══════════════ CHART RENDERING ══════════════ */
+const tip=document.getElementById('tooltip');
+const ttT=document.getElementById('ttT'),ttO=document.getElementById('ttO'),ttD=document.getElementById('ttD');
+
+function posTip(e){const p=14,vw=window.innerWidth,vh=window.innerHeight,tw=tip.offsetWidth,th=tip.offsetHeight;let x=e.clientX+p,y=e.clientY-th/2;if(x+tw>vw-10)x=e.clientX-tw-p;if(y<10)y=10;if(y+th>vh-10)y=vh-th-10;tip.style.left=x+'px';tip.style.top=y+'px';}
+function aTip(el,t){el.addEventListener('mouseenter',e=>{ttT.textContent=t.text;ttO.textContent='Owner: '+t.owner;ttD.textContent=t.detail;tip.classList.add('show');posTip(e);});el.addEventListener('mousemove',posTip);el.addEventListener('mouseleave',()=>tip.classList.remove('show'));}
+
+function mkArr(addon=false){const d=document.createElement('div');d.className='task-arrow'+(addon?' addon-arrow':'');return d;}
+
+function mkTask(task,aMeta=null){
+  // Resolve active overrides (only on base tasks, not on injected addon tasks)
+  let display=task;
+  let overrideMeta=null;
+  if(!aMeta && task.overrides){
+    for(const [id,ov] of Object.entries(task.overrides)){
+      if(activeAddons.has(id) && ov){
+        display={...task,...ov};
+        overrideMeta=ADDONS.find(a=>a.id===id);
+        break;
+      }
+    }
+  }
+
+  const el=document.createElement('div');
+  el.className='task '+display.type+(aMeta?' is-addon':'');
+
+  if(display.type==='checkpoint'){
+    el.innerHTML=`<div class="hex-wrap"><div class="hex-bg"></div><div class="hex-text">${display.text}</div></div>`;
+  } else {
+    let h='';
+    if(aMeta) h+=`<div class="addon-badge" style="background:${aMeta.color}">${aMeta.label}</div>`;
+    if(overrideMeta) h+=`<div class="override-strip" style="background:${overrideMeta.color}"><span class="override-strip-star">★</span>${overrideMeta.label}</div>`;
+    h+=`${display.text}<span class="owner">${display.owner}</span>`;
+    el.innerHTML=h;
+  }
+
+  // Tooltip: if overridden, note what changed
+  const tipTask=overrideMeta
+    ? {...display, detail:`[★ Modified for ${overrideMeta.label}]\n${display.detail||task.detail}`}
+    : display;
+  aTip(el,tipTask);
+  return el;
+}
+
+function appWithAddons(cont,task){
+  cont.appendChild(mkTask(task));
+  if(!task.addons)return;
+  Object.entries(task.addons).forEach(([id,tasks])=>{
+    if(!activeAddons.has(id))return;
+    const addon=ADDONS.find(a=>a.id===id);
+    tasks.forEach(at=>{cont.appendChild(mkArr(true));cont.appendChild(mkTask(at,addon));});
+  });
+}
+
+/* mkFork: renders first branch inline into mainRow (no stem/lead = no double arrow),
+   returns a below-container for extra branches */
+function mkFork(fork, mainRow){
+  const branches=fork.branches.map(b=>Array.isArray(b)?{label:null,tasks:b}:b);
+  if(!branches.length)return null;
+
+  // ── First branch: inline wrapper ──
+  const first=branches[0];
+  const firstWrap=document.createElement('div');
+  firstWrap.className='fork-first-branch';
+
+  // Label floats above (position:absolute, doesn't affect layout)
+  if(first.label){
+    const lbl=document.createElement('div');lbl.className='fork-first-label';
+    lbl.textContent=first.label;firstWrap.appendChild(lbl);
+  }
+
+  // Zero-width marker used by positionForkBelow to calculate alignment
+  const marker=document.createElement('span');marker.className='fork-point';
+  firstWrap.appendChild(marker);
+
+  // First branch tasks — no stem, no lead, so task-arrow from mkPhase gives ONE clean arrow
+  first.tasks.filter(t=>!isTaskDeleted(t)).forEach((t,i,arr)=>{
+    appWithAddons(firstWrap,t);
+    if(i<arr.length-1)firstWrap.appendChild(mkArr());
+  });
+  mainRow.appendChild(firstWrap);
+
+  // ── Additional branches: below-container ──
+  if(branches.length<=1)return null;
+  const below=document.createElement('div');below.className='fork-below-group';
+  branches.slice(1).forEach(branch=>{
+    const sub=document.createElement('div');sub.className='fork-below-branch';
+    if(branch.label){
+      const lrow=document.createElement('div');lrow.className='fork-branch-label-row';
+      lrow.textContent=branch.label;sub.appendChild(lrow);
+    }
+    const subRow=document.createElement('div');subRow.className='fork-below-row';
+    const ld=document.createElement('div');ld.className='fork-lead';subRow.appendChild(ld);
+    branch.tasks.filter(t=>!isTaskDeleted(t)).forEach((t,i,arr)=>{
+      appWithAddons(subRow,t);
+      if(i<arr.length-1)subRow.appendChild(mkArr());
+    });
+    sub.appendChild(subRow);below.appendChild(sub);
+  });
+  return below;
+}
+
+function mkPhase(phase){
+  const g=document.createElement('div');g.className='phase-group';
+  const lbl=document.createElement('div');lbl.className='phase-label';lbl.textContent=phase.label;
+  const row=document.createElement('div');row.className='phase-tasks';
+  const belows=[];
+  const visibleTasks=phase.tasks.filter(item=>!isTaskDeleted(item));
+  const hasFork=visibleTasks.some(t=>t.type==='fork');
+  // Extra top padding on fork phases so the floating branch label doesn't overlap the phase header
+  if(hasFork) row.style.paddingTop='28px';
+  visibleTasks.forEach((item,i)=>{
+    const isFork=item.type==='fork',isLast=i===visibleTasks.length-1;
+    if(isFork){
+      const below=mkFork(item,row);
+      if(below)belows.push(below);
+    } else {
+      appWithAddons(row,item);
+    }
+    if(!isLast)row.appendChild(mkArr());
+  });
+  g.appendChild(lbl);
+  g.appendChild(row);
+  belows.forEach(b=>g.appendChild(b));
+  return g;
+}
+
+function isTaskDeleted(task){
+  if(!task||!task.overrides)return false;
+  return Object.entries(task.overrides).some(([id,ov])=>activeAddons.has(id)&&ov&&ov.deleted===true);
+}
+
+function mkConn(){
+  const w=document.createElement('div');w.className='phase-connector';
+  const l=document.createElement('div');l.className='conn-line';
+  w.appendChild(l);return w;
+}
+
+function renderFlow(){
+  const fr=document.getElementById('flowRow');fr.innerHTML='';
+  PHASES.forEach((p,i)=>{fr.appendChild(mkPhase(p));if(i<PHASES.length-1)fr.appendChild(mkConn());});
+  requestAnimationFrame(()=>{alignArrows();positionForkBelow();});
+}
+
+/* Align fork-below-group left border so sub-branch tasks sit directly below main branch tasks.
+   marker.left = where main branch tasks start.
+/* Phase connectors: account for any padding-top on the task row (fork phases add 28px) */
+function alignArrows(){
+  const flowRow=document.getElementById('flowRow');
+  const groups=Array.from(flowRow.querySelectorAll(':scope > .phase-group'));
+  flowRow.querySelectorAll(':scope > .phase-connector').forEach((conn,i)=>{
+    const grp=groups[i];if(!grp)return;
+    const lbl=grp.querySelector('.phase-label');
+    const taskRow=grp.querySelector('.phase-tasks');
+    if(!lbl||!taskRow)return;
+    const gap=parseInt(getComputedStyle(grp).gap)||10;
+    const pt=parseInt(getComputedStyle(taskRow).paddingTop)||0;
+    const mt=lbl.offsetHeight+gap+pt+Math.round((taskRow.offsetHeight-pt)/2)-1;
+    conn.style.marginTop=mt+'px';
+    const cl=conn.querySelector('.conn-line');
+    if(cl)cl.style.marginTop='0';
+  });
+}
+
+/* Align fork-below-group horizontally under first branch tasks,
+   and set --conn-top so the ::before pseudo-element reaches the main row's arrow level. */
+function positionForkBelow(){
+  document.querySelectorAll('.fork-below-group').forEach(below=>{
+    const grp=below.closest('.phase-group');if(!grp)return;
+    const marker=grp.querySelector('.fork-point');if(!marker)return;
+    const pgRect=grp.getBoundingClientRect();
+    const mkRect=marker.getBoundingClientRect();
+
+    // Horizontal alignment
+    below.style.marginLeft=Math.max(0,mkRect.left-pgRect.left-34)+'px';
+
+    // Vertical connector height: task row center → fork-below-group top
+    const taskRow=grp.querySelector('.phase-tasks');
+    if(taskRow){
+      const pt=parseInt(getComputedStyle(taskRow).paddingTop)||0;
+      const trRect=taskRow.getBoundingClientRect();
+      const taskCenter=trRect.top+pt+(trRect.height-pt)/2;
+      const connH=Math.max(8,below.getBoundingClientRect().top-taskCenter);
+      below.style.setProperty('--conn-top',connH+'px');
+    }
+  });
+}
+
+/* Post-render alignment */
+function alignForks(){
+  document.querySelectorAll('.fork-container').forEach(fc=>{
+    const groups=Array.from(fc.querySelectorAll(':scope > .fork-branches > .fork-branch-group'));
+    const branches=groups.map(g=>g.querySelector('.fork-branch'));
+    if(branches.length<2)return;
+    // Equalize branch widths
+    const ws=branches.map(b=>b?b.getBoundingClientRect().width:0);
+    const maxW=Math.max(...ws);
+    branches.forEach((b,i)=>{
+      if(!b)return;
+      const diff=maxW-ws[i];
+      if(diff>1){
+        let sp=b.querySelector('.fork-spacer');
+        if(!sp){sp=document.createElement('div');sp.className='fork-spacer';b.appendChild(sp);}
+        sp.style.width=diff+'px';
+      }
+    });
+  });
+}
+
+function positionConnectors(){
+  const fr=document.getElementById('flowRow');
+  const groups=Array.from(fr.querySelectorAll(':scope > .phase-group'));
+  const conns=Array.from(fr.querySelectorAll(':scope > .phase-connector'));
+  conns.forEach((conn,i)=>{
+    const grp=groups[i];if(!grp)return;
+    const gTop=grp.getBoundingClientRect().top;
+    // Find the first actual task element to align with
+    const firstTask=grp.querySelector('.task');
+    if(!firstTask)return;
+    const r=firstTask.getBoundingClientRect();
+    const center=r.top+r.height/2;
+    const offset=center-gTop-1;
+    conn.style.marginTop=Math.max(30,offset)+'px';
+  });
+}
+
+/* Zoom */
+function setZoom(delta){
+  ZOOM=Math.min(2,Math.max(.3,ZOOM+delta));
+  applyZoom();
+}
+function resetZoom(){ZOOM=1;applyZoom();}
+function applyZoom(){
+  document.getElementById('flowCanvas').style.zoom=ZOOM;
+  document.getElementById('zoomLabel').textContent=Math.round(ZOOM*100)+'%';
+}
+
+/* Toggles / Legend / Acronyms */
+function buildToggles(){
+  const c=document.getElementById('addonToggles');c.innerHTML='';
+  ADDONS.forEach(a=>{
+    const btn=document.createElement('button');
+    btn.className='addon-btn'+(activeAddons.has(a.id)?' on':'');
+    btn.textContent=a.label;btn.style.borderColor=a.color;
+    btn.style.color=activeAddons.has(a.id)?'#FFF':a.color;
+    if(activeAddons.has(a.id))btn.style.background=a.color;
+    btn.dataset.id=a.id;
+    btn.addEventListener('click',()=>{
+      if(activeAddons.has(a.id)){activeAddons.delete(a.id);btn.classList.remove('on');btn.style.background='transparent';btn.style.color=a.color;}
+      else{activeAddons.add(a.id);btn.classList.add('on');btn.style.background=a.color;btn.style.color='#FFF';}
+      renderFlow();
+    });
+    c.appendChild(btn);
+  });
+  document.getElementById('addonClear').onclick=()=>{activeAddons.clear();buildToggles();renderFlow();};
+}
+
+function buildLegend(){
+  const c=document.getElementById('legItems');c.innerHTML='';
+  LEGEND_T.forEach(t=>{
+    const li=document.createElement('div');li.className='leg-item';
+    const sw=document.createElement('div');sw.className='l-sw'+(t==='checkpoint'?' hex':'');sw.style.background=TC[t];
+    li.appendChild(sw);li.appendChild(document.createTextNode(TL[t]));c.appendChild(li);
+  });
+}
+
+function buildAcronyms(){
+  const c=document.getElementById('acrGrid');c.innerHTML='';
+  ACRONYMS.forEach(a=>{const d=document.createElement('div');d.className='acr-item';d.innerHTML=`<strong>${a.a}</strong> — ${a.f}`;c.appendChild(d);});
+}
+
+/* ══════════════ EDITOR ══════════════ */
+function toggleEditor(){
+  editorOpen=!editorOpen;
+  document.getElementById('editorDrawer').classList.toggle('open',editorOpen);
+  document.getElementById('btnEdit').classList.toggle('active',editorOpen);
+  if(editorOpen)renderSb();
+}
+
+function renderSb(){
+  const sb=document.getElementById('edSb');sb.innerHTML='';
+  const phSec=document.createElement('div');phSec.className='sb-sec';phSec.textContent='Phases';sb.appendChild(phSec);
+
+  PHASES.forEach((phase,pi)=>{
+    const phDiv=document.createElement('div');phDiv.className='sb-phase';
+    const phHdr=document.createElement('div');phHdr.className='sb-ph-hdr'+(selectedItem?.type==='phase'&&selectedItem.pi===pi?' sel':'');
+    const chev=document.createElement('span');chev.className='sb-chev';chev.textContent='▶';
+    const nm=document.createElement('span');nm.className='sb-ph-name';nm.textContent=phase.label;
+    phHdr.appendChild(chev);phHdr.appendChild(nm);
+    const tDiv=document.createElement('div');tDiv.className='sb-tasks'+(selectedItem?.pi===pi?' open':'');
+    if(selectedItem?.pi===pi)chev.classList.add('open');
+    phHdr.onclick=()=>{
+      if(selectedItem?.type==='phase'&&selectedItem.pi===pi){chev.classList.toggle('open');tDiv.classList.toggle('open');}
+      else{selPhase(pi);if(!chev.classList.contains('open')){chev.classList.add('open');tDiv.classList.add('open');}}
+    };
+
+    phase.tasks.forEach((item,ti)=>{
+      if(item.type==='fork'){
+        item.branches.forEach((branch,bi)=>{
+          const tasks=Array.isArray(branch)?branch:branch.tasks;
+          const lbl=Array.isArray(branch)?null:branch.label;
+          const isForkSel=selectedItem?.type==='fork'&&selectedItem.pi===pi&&selectedItem.ti===ti;
+          if(lbl||true){
+            const bl=document.createElement('div');
+            bl.className='sb-fork-lbl'+(isForkSel?' sel':'');
+            bl.innerHTML=`<span class="sb-fork-lbl-text">⤷ ${lbl?esc(lbl):'<em style="opacity:.5;font-style:italic">unnamed track</em>'}</span><span class="sb-fork-lbl-icon">✏</span>`;
+            bl.title='Click to rename this track';
+            bl.onclick=()=>selFork({type:'fork',pi,ti},bi);
+            tDiv.appendChild(bl);
+          }
+          tasks.forEach((t,bti)=>tDiv.appendChild(mkSbTask(t,{type:'task',pi,ti,bi,bti})));
+          // Per-branch add task button
+          const addToTrack=document.createElement('div');
+          addToTrack.className='sb-add';
+          addToTrack.style.cssText='padding-left:32px;font-size:9.5px;color:#1565C0;';
+          addToTrack.innerHTML='＋ Add task to track';
+          addToTrack.onclick=()=>showAddForkTaskForm(pi,ti,bi);
+          tDiv.appendChild(addToTrack);
+        });
+        // Collapsed fork indicator row (clicking opens fork form)
+        const forkRow=document.createElement('div');forkRow.className='sb-task';forkRow.style.cssText='color:#AAA;cursor:pointer;';
+        const forkDot=document.createElement('div');forkDot.className='sb-dot';forkDot.style.background='#CCC';
+        const forkLbl=document.createElement('div');forkLbl.className='sb-lbl';forkLbl.style.cssText='color:#AAA;font-style:italic;font-size:9.5px;';
+        forkLbl.textContent='Edit fork / add branch…';
+        forkRow.appendChild(forkDot);forkRow.appendChild(forkLbl);
+        forkRow.onclick=()=>selFork({type:'fork',pi,ti});
+        tDiv.insertBefore(forkRow,tDiv.children[tDiv.children.length-(item.branches.reduce((s,b)=>{const t=Array.isArray(b)?b:b.tasks;return s+t.length+1;},0))]);
+      } else {
+        tDiv.appendChild(mkSbTask(item,{type:'task',pi,ti}));
+      }
+    });
+
+    const addTaskBtn=document.createElement('div');addTaskBtn.className='sb-add';addTaskBtn.innerHTML='＋ Add task';addTaskBtn.onclick=()=>showAddTaskForm(pi);tDiv.appendChild(addTaskBtn);
+    const addForkBtn=document.createElement('div');addForkBtn.className='sb-add';addForkBtn.innerHTML='⑂ Add fork';addForkBtn.onclick=()=>showAddForkForm(pi);tDiv.appendChild(addForkBtn);
+
+    phDiv.appendChild(phHdr);phDiv.appendChild(tDiv);sb.appendChild(phDiv);
+  });
+
+  const addPhBtn=document.createElement('div');addPhBtn.className='sb-add-ph';addPhBtn.innerHTML='＋ Add phase';addPhBtn.onclick=showAddPhaseForm;sb.appendChild(addPhBtn);
+
+  const adSec=document.createElement('div');adSec.className='sb-sec';adSec.style.marginTop='8px';adSec.textContent='Add-on Scenarios';sb.appendChild(adSec);
+  ADDONS.forEach(addon=>{
+    const row=document.createElement('div');row.className='sb-addon-row'+(selectedItem?.type==='addon'&&selectedItem.addonId===addon.id?' sel':'');
+    const dot=document.createElement('div');dot.className='sb-addon-dot';dot.style.background=addon.color;
+    const lbl=document.createElement('div');lbl.className='sb-addon-name';lbl.textContent=addon.label;
+    row.appendChild(dot);row.appendChild(lbl);row.onclick=()=>selAddon(addon.id);sb.appendChild(row);
+  });
+  const addAdBtn=document.createElement('div');addAdBtn.className='sb-add-ph';addAdBtn.innerHTML='＋ Add add-on';addAdBtn.onclick=showAddAddonForm;sb.appendChild(addAdBtn);
+
+  // Migration tool
+  const migDiv=document.createElement('div');
+  migDiv.style.cssText='padding:10px 12px;border-top:2px solid #F0F0F0;margin-top:4px;';
+  migDiv.innerHTML=`<div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#AAA;margin-bottom:6px">Tools</div>
+    <div class="sb-add-ph" style="border-top:none;padding:0;color:#E65100;" onclick="showMigrationPanel()">
+      🔄 Migrate steps → overrides
+    </div>`;
+  sb.appendChild(migDiv);
+}
+
+function mkSbTask(task,path){
+  const row=document.createElement('div');
+  row.className='sb-task'+(JSON.stringify(selectedItem)===JSON.stringify(path)?' sel':'');
+  const dot=document.createElement('div');dot.className='sb-dot';dot.style.background=TC[task.type]||'#999';
+  const lbl=document.createElement('div');lbl.className='sb-lbl';lbl.textContent=task.text;
+  row.appendChild(dot);row.appendChild(lbl);row.onclick=()=>selTask(path);return row;
+}
+
+function getTask(path){
+  const item=PHASES[path.pi].tasks[path.ti];
+  if(path.bi!==undefined){const b=item.branches[path.bi];const t=Array.isArray(b)?b:b.tasks;return t[path.bti];}
+  return item;
+}
+function setTask(path,val){
+  const item=PHASES[path.pi].tasks[path.ti];
+  if(path.bi!==undefined){const b=item.branches[path.bi];const t=Array.isArray(b)?b:b.tasks;t[path.bti]=val;}
+  else{PHASES[path.pi].tasks[path.ti]=val;}
+}
+
+function selPhase(pi){selectedItem={type:'phase',pi};renderSb();showPhaseForm(pi);}
+function selTask(path){selectedItem=path;renderSb();showTaskForm(path);}
+function selFork(path,focusBi){selectedItem=path;renderSb();showForkForm(path,focusBi);}
+function selAddon(addonId){selectedItem={type:'addon',addonId};renderSb();showAddonForm(addonId);}
+
+/* Phase form */
+function showPhaseForm(pi){
+  const p=PHASES[pi];
+  setMain(`<div class="f-title">📁 Phase</div>
+    <div class="f-grp"><label class="f-lbl">Phase Label</label><input class="f-in" id="fPL" value="${esc(p.label)}" /></div>
+    <div class="f-actions">
+      <button class="btn-sv" onclick="savePhase(${pi})">Save</button>
+      <button class="btn-mv" onclick="mvPhase(${pi},-1)">↑</button>
+      <button class="btn-mv" onclick="mvPhase(${pi},1)">↓</button>
+      <button class="btn-del" onclick="delPhase(${pi})">Delete Phase</button>
+    </div>`);
+}
+function savePhase(pi){PHASES[pi].label=document.getElementById('fPL').value.trim()||PHASES[pi].label;renderFlow();renderSb();}
+function mvPhase(pi,d){const ni=pi+d;if(ni<0||ni>=PHASES.length)return;[PHASES[pi],PHASES[ni]]=[PHASES[ni],PHASES[pi]];selectedItem={type:'phase',pi:ni};renderFlow();renderSb();showPhaseForm(ni);}
+function delPhase(pi){if(!confirm('Delete this phase and all its tasks?'))return;PHASES.splice(pi,1);selectedItem=null;renderFlow();renderSb();setMain('<div class="ed-ph"><span>✏️</span>Select a phase or task to edit</div>');}
+
+/* Task form */
+function showTaskForm(path){
+  const task=getTask(path);
+  const tGrid=Object.entries(TC).map(([t,c])=>{
+    const isHex=t==='checkpoint';
+    return `<div class="type-opt${task.type===t?' sel':''}${isHex?' hex-opt':''}" style="background:${c}" onclick="selType(this,'${t}')" data-type="${t}">${TL[t]||t}</div>`;
+  }).join('');
+
+  const atRows=ADDONS.map(a=>{
+    const ats=(task.addons||{})[a.id]||[];
+    const rows=ats.map((at,i)=>`<div class="at-row"><div class="at-text">${esc(at.text)}</div><button class="btn-at-ed" onclick="edAt('${a.id}',${i})">✏</button><button class="btn-at-rm" onclick="rmAt('${a.id}',${i})">×</button></div>`).join('');
+    return `<div class="at-sec"><div class="at-hdr"><div class="at-dot" style="background:${a.color}"></div><div class="at-lbl">${esc(a.label)}</div><button class="btn-add-at" onclick="addAt('${a.id}')">＋</button></div>${rows}<div id="sf_${a.id}"></div></div>`;
+  }).join('');
+
+  // Overrides section — one per add-on, lets you change owner/name/detail for that scenario
+  const ovRows=ADDONS.map(a=>{
+    const ov=(task.overrides||{})[a.id];
+    const isDeleted=ov&&ov.deleted===true;
+    const hasOv=ov&&(ov.text||ov.owner||ov.detail);
+    const statusLabel=isDeleted?'🗑 Hidden':(hasOv?'★ Modified':'–');
+    const statusClass=isDeleted?'deleted':(hasOv?'active':'');
+    return `<div class="ov-sec" id="ovSec_${a.id}">
+      <div class="ov-hdr" onclick="toggleOvFields('${a.id}')">
+        <div class="ov-dot" style="background:${a.color}"></div>
+        <div class="ov-lbl">${esc(a.label)}</div>
+        <span class="ov-status ${statusClass}">${statusLabel}</span>
+        <button class="btn-ov-toggle" onclick="event.stopPropagation();toggleOvFields('${a.id}')">${(isDeleted||hasOv)?'Edit':'+ Override'}</button>
+      </div>
+      <div class="ov-fields${(isDeleted||hasOv)?' open':''}" id="ovFields_${a.id}">
+        <p class="ov-field-note">Active when <strong>${esc(a.label)}</strong> is toggled on.</p>
+        <label class="ov-delete-row">
+          <input type="checkbox" id="ovDel_${a.id}" ${isDeleted?'checked':''} onchange="onOvDelChange('${a.id}',this.checked)" />
+          <span class="ov-delete-label">🗑 Hide this task entirely in this scenario</span>
+        </label>
+        <div id="ovFieldsInner_${a.id}" style="${isDeleted?'opacity:.35;pointer-events:none':''}">
+          <div class="f-grp" style="margin-top:8px"><label class="f-lbl">Task Name override</label>
+            <input class="f-in" id="ovText_${a.id}" value="${esc(ov?.text||'')}" placeholder="Same as base: ${esc(task.text)}" /></div>
+          <div class="f-grp"><label class="f-lbl">Owner override</label>
+            <input class="f-in" id="ovOwner_${a.id}" value="${esc(ov?.owner||'')}" placeholder="Same as base: ${esc(task.owner)}" /></div>
+          <div class="f-grp"><label class="f-lbl">Detail override</label>
+            <textarea class="f-ta" id="ovDetail_${a.id}" placeholder="Same as base detail..." style="min-height:54px">${esc(ov?.detail||'')}</textarea></div>
+        </div>
+        ${(isDeleted||hasOv)?`<button class="btn-sub-cn" style="margin-top:6px" onclick="clearOverride('${a.id}')">Remove override</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  setMain(`<div class="f-title"><div class="f-tdot" style="background:${TC[task.type]||'#999'}"></div>Task</div>
+    <div class="f-grp"><label class="f-lbl">Task Name</label><input class="f-in" id="fTT" value="${esc(task.text)}" /></div>
+    <div class="f-row"><div class="f-grp"><label class="f-lbl">Owner</label><input class="f-in" id="fTO" value="${esc(task.owner)}" /></div></div>
+    <div class="f-grp"><label class="f-lbl">Task Type</label><div class="type-grid" id="tGrid">${tGrid}</div></div>
+    <div class="f-grp"><label class="f-lbl">Detail (tooltip)</label><textarea class="f-ta" id="fTD">${esc(task.detail)}</textarea></div>
+    <div class="f-div"></div>
+    <div class="f-grp">
+      <label class="f-lbl">Scenario Overrides</label>
+      <p style="font-size:10px;color:#AAA;margin-bottom:8px;line-height:1.5">Change how this task appears for a specific scenario — the chart shows a ★ tag when active.</p>
+      ${ovRows}
+    </div>
+    <div class="f-div"></div>
+    <div class="f-grp"><label class="f-lbl">Add-on Steps</label>${atRows}</div>
+    <div class="f-actions">
+      <button class="btn-sv" onclick="saveTask()">Save</button>
+      <button class="btn-mv" onclick="mvTask(-1)">↑</button>
+      <button class="btn-mv" onclick="mvTask(1)">↓</button>
+      <button class="btn-del" onclick="delTask()">Delete</button>
+    </div>`);
+  document.getElementById('edMain')._selType=task.type;
+  document.getElementById('edMain')._path=JSON.parse(JSON.stringify(path));
+}
+
+function selType(el,type){document.querySelectorAll('.type-opt').forEach(e=>e.classList.remove('sel'));el.classList.add('sel');document.getElementById('edMain')._selType=type;const dot=document.querySelector('.f-tdot');if(dot)dot.style.background=TC[type]||'#999';}
+function saveTask(){
+  const m=document.getElementById('edMain'),path=m._path,task=getTask(path);
+  task.text=document.getElementById('fTT').value.trim()||task.text;
+  task.owner=document.getElementById('fTO').value.trim()||task.owner;
+  task.type=m._selType||task.type;
+  task.detail=document.getElementById('fTD').value.trim();
+  if(!task.overrides)task.overrides={};
+  ADDONS.forEach(a=>{
+    const isDeleted=document.getElementById('ovDel_'+a.id)?.checked||false;
+    const txt=document.getElementById('ovText_'+a.id)?.value.trim()||'';
+    const own=document.getElementById('ovOwner_'+a.id)?.value.trim()||'';
+    const det=document.getElementById('ovDetail_'+a.id)?.value.trim()||'';
+    if(isDeleted){
+      task.overrides[a.id]={deleted:true};
+    } else if(txt||own||det){
+      const ov={};
+      if(txt)ov.text=txt;if(own)ov.owner=own;if(det)ov.detail=det;
+      task.overrides[a.id]=ov;
+    } else {
+      delete task.overrides[a.id];
+    }
+  });
+  if(!Object.keys(task.overrides).length)delete task.overrides;
+  setTask(path,task);renderFlow();renderSb();
+}
+
+// Grey out override fields when "hide" is checked
+function onOvDelChange(addonId,isDeleted){
+  const inner=document.getElementById('ovFieldsInner_'+addonId);
+  if(inner)inner.style.cssText=isDeleted?'opacity:.35;pointer-events:none':'';
+}
+
+function toggleOvFields(addonId){
+  const fields=document.getElementById('ovFields_'+addonId);
+  if(fields)fields.classList.toggle('open');
+}
+
+function clearOverride(addonId){
+  const m=document.getElementById('edMain'),path=m._path,task=getTask(path);
+  if(task.overrides)delete task.overrides[addonId];
+  setTask(path,task);renderFlow();showTaskForm(path);
+}
+function mvTask(d){
+  const m=document.getElementById('edMain'),path=m._path;
+
+  // ── Task inside a fork branch ──
+  if(path.bi!==undefined){
+    const fork=PHASES[path.pi].tasks[path.ti];
+    const branches=fork.branches;
+    const b=branches[path.bi];
+    const tasks=Array.isArray(b)?b:b.tasks;
+    const ni=path.bti+d;
+
+    if(ni>=0&&ni<tasks.length){
+      // Normal reorder within same branch
+      [tasks[path.bti],tasks[ni]]=[tasks[ni],tasks[path.bti]];
+      const np={...path,bti:ni};selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+
+    } else if(d===-1&&path.bti===0){
+      // At top of branch — move UP
+      if(path.bi>0){
+        // Into end of previous branch
+        const prevB=branches[path.bi-1];
+        const prevTasks=Array.isArray(prevB)?prevB:prevB.tasks;
+        const task=tasks.splice(0,1)[0];
+        prevTasks.push(task);
+        const np={...path,bi:path.bi-1,bti:prevTasks.length-1};
+        selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+      } else {
+        // Out of fork into main flow (before the fork)
+        const task=tasks.splice(0,1)[0];
+        PHASES[path.pi].tasks.splice(path.ti,0,task);
+        const np={type:'task',pi:path.pi,ti:path.ti};
+        selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+      }
+
+    } else if(d===1&&path.bti===tasks.length-1){
+      // At bottom of branch — move DOWN
+      if(path.bi<branches.length-1){
+        // Into start of next branch
+        const nextB=branches[path.bi+1];
+        const nextTasks=Array.isArray(nextB)?nextB:nextB.tasks;
+        const task=tasks.splice(path.bti,1)[0];
+        nextTasks.unshift(task);
+        const np={...path,bi:path.bi+1,bti:0};
+        selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+      } else {
+        // Out of fork into main flow (after the fork)
+        const task=tasks.splice(path.bti,1)[0];
+        PHASES[path.pi].tasks.splice(path.ti+1,0,task);
+        const np={type:'task',pi:path.pi,ti:path.ti+1};
+        selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+      }
+    }
+    return;
+  }
+
+  // ── Task in main flow ──
+  const phaseTasks=PHASES[path.pi].tasks;
+  const ni=path.ti+d;
+  if(ni<0||ni>=phaseTasks.length)return;
+
+  if(phaseTasks[ni]?.type==='fork'){
+    // Moving into an adjacent fork
+    const fork=phaseTasks[ni];
+    const task=phaseTasks.splice(path.ti,1)[0];
+    if(d===1){
+      // Into start of first branch (fork shifted to path.ti after splice)
+      const firstB=fork.branches[0];
+      const firstTasks=Array.isArray(firstB)?firstB:firstB.tasks;
+      firstTasks.unshift(task);
+      const np={type:'task',pi:path.pi,ti:path.ti,bi:0,bti:0};
+      selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+    } else {
+      // Into end of last branch (fork was at ni=ti-1, still at ti-1 after splice)
+      const lastBi=fork.branches.length-1;
+      const lastB=fork.branches[lastBi];
+      const lastTasks=Array.isArray(lastB)?lastB:lastB.tasks;
+      lastTasks.push(task);
+      const np={type:'task',pi:path.pi,ti:path.ti-1,bi:lastBi,bti:lastTasks.length-1};
+      selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+    }
+    return;
+  }
+
+  // Normal adjacent swap
+  [phaseTasks[path.ti],phaseTasks[ni]]=[phaseTasks[ni],phaseTasks[path.ti]];
+  const np={...path,ti:ni};selectedItem=np;renderFlow();renderSb();showTaskForm(np);
+}
+function delTask(){
+  if(!confirm('Delete this task?'))return;
+  const m=document.getElementById('edMain'),path=m._path;
+  if(path.bi!==undefined){const fork=PHASES[path.pi].tasks[path.ti];const b=fork.branches[path.bi];const t=Array.isArray(b)?b:b.tasks;t.splice(path.bti,1);}
+  else{PHASES[path.pi].tasks.splice(path.ti,1);}
+  selectedItem=null;renderFlow();renderSb();setMain('<div class="ed-ph"><span>✏️</span>Select a phase or task to edit</div>');
+}
+
+/* Add task */
+function showAddTaskForm(pi){
+  selectedItem={type:'addTask',pi};renderSb();
+  const tGrid=Object.entries(TC).map(([t,c])=>{
+    const isHex=t==='checkpoint';
+    return `<div class="type-opt${t==='csi'?' sel':''}${isHex?' hex-opt':''}" style="background:${c}" onclick="selType(this,'${t}')" data-type="${t}">${TL[t]||t}</div>`;
+  }).join('');
+  setMain(`<div class="f-title">＋ New Task</div>
+    <div class="f-grp"><label class="f-lbl">Task Name</label><input class="f-in" id="fNT" placeholder="Task name..." /></div>
+    <div class="f-row"><div class="f-grp"><label class="f-lbl">Owner</label><input class="f-in" id="fNO" placeholder="Team / Person" /></div></div>
+    <div class="f-grp"><label class="f-lbl">Task Type</label><div class="type-grid">${tGrid}</div></div>
+    <div class="f-grp"><label class="f-lbl">Detail</label><textarea class="f-ta" id="fND" placeholder="What happens here..."></textarea></div>
+    <div class="f-actions"><button class="btn-sv" onclick="confAddTask(${pi})">Add Task</button></div>`);
+  document.getElementById('edMain')._selType='csi';
+}
+function confAddTask(pi){
+  const m=document.getElementById('edMain');
+  const text=document.getElementById('fNT').value.trim();if(!text){alert('Please enter a task name.');return;}
+  const nt={text,type:m._selType||'csi',owner:document.getElementById('fNO').value.trim()||'Team',detail:document.getElementById('fND').value.trim()};
+  PHASES[pi].tasks.push(nt);
+  const path={type:'task',pi,ti:PHASES[pi].tasks.length-1};selectedItem=path;
+  renderFlow();renderSb();showTaskForm(path);
+}
+
+/* Add phase */
+function showAddPhaseForm(){selectedItem={type:'addPhase'};renderSb();setMain(`<div class="f-title">＋ New Phase</div><div class="f-grp"><label class="f-lbl">Phase Label</label><input class="f-in" id="fNPL" placeholder="Phase name..." /></div><div class="f-actions"><button class="btn-sv" onclick="confAddPhase()">Add Phase</button></div>`);}
+function confAddPhase(){const label=document.getElementById('fNPL').value.trim();if(!label){alert('Please enter a phase name.');return;}PHASES.push({label,tasks:[]});const pi=PHASES.length-1;selectedItem={type:'phase',pi};renderFlow();renderSb();showPhaseForm(pi);}
+
+/* Add fork */
+function showAddForkForm(pi){
+  selectedItem={type:'addFork',pi};renderSb();
+  setMain(`<div class="f-title">⑂ New Fork</div>
+    <p style="font-size:11px;color:#666;margin-bottom:14px;line-height:1.5;">A fork splits the flow into parallel streams. Add your branches below, then you can add tasks to each branch.</p>
+    <div id="branchList"></div>
+    <button class="btn-add-br" onclick="addBranchInput()">＋ Add branch</button>
+    <div class="f-actions" style="margin-top:16px">
+      <button class="btn-sv" onclick="confAddFork(${pi})">Insert Fork</button>
+    </div>`);
+  addBranchInput();addBranchInput(); // start with 2 branches
+}
+function addBranchInput(){
+  const list=document.getElementById('branchList');
+  const idx=list.children.length;
+  const div=document.createElement('div');div.className='fork-branch-ed';
+  div.innerHTML=`<div class="fork-branch-ed-hdr"><div class="fork-branch-ed-label">Branch ${idx+1}</div><button class="btn-br-rm" onclick="this.closest('.fork-branch-ed').remove();renumberBranches()">×</button></div>
+    <div class="f-grp"><label class="f-lbl">Branch Label (optional)</label><input class="f-in" placeholder="e.g. Main Track" /></div>`;
+  list.appendChild(div);
+}
+function renumberBranches(){document.querySelectorAll('.fork-branch-ed-label').forEach((el,i)=>el.textContent='Branch '+(i+1));}
+function confAddFork(pi){
+  const items=Array.from(document.querySelectorAll('.fork-branch-ed'));
+  if(items.length<2){alert('A fork needs at least 2 branches.');return;}
+  const branches=items.map(item=>{
+    const lbl=item.querySelector('.f-in').value.trim();
+    return lbl?{label:lbl,tasks:[]}:{tasks:[]};
+  });
+  PHASES[pi].tasks.push({type:'fork',branches});
+  const ti=PHASES[pi].tasks.length-1;
+  selectedItem={type:'fork',pi,ti};
+  renderFlow();renderSb();showForkForm({type:'fork',pi,ti});
+}
+
+/* Fork form */
+function showForkForm(path,focusBi){
+  const fork=PHASES[path.pi].tasks[path.ti];
+  const branches=fork.branches.map((b,bi)=>{
+    const tasks=Array.isArray(b)?b:b.tasks;
+    const lbl=Array.isArray(b)?null:(b.label||'');
+    const taskList=tasks.map((t,bti)=>`
+      <div style="font-size:10px;padding:3px 0;color:#444;display:flex;align-items:center;gap:6px">
+        <div style="width:5px;height:5px;border-radius:50%;background:${TC[t.type]||'#999'};flex-shrink:0"></div>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.text)}</span>
+        <button onclick="selTask({type:'task',pi:${path.pi},ti:${path.ti},bi:${bi},bti:${bti}})"
+          style="font-size:9px;background:none;border:none;cursor:pointer;color:#AAA;padding:0 2px;flex-shrink:0"
+          title="Edit this task">✏</button>
+        <button onclick="delForkTask(${path.pi},${path.ti},${bi},${bti})"
+          style="font-size:11px;background:none;border:none;cursor:pointer;color:#CCC;padding:0 2px;flex-shrink:0;line-height:1"
+          title="Remove this task">×</button>
+      </div>`).join('')
+      ||'<div style="font-size:10px;color:#CCC;font-style:italic;padding:3px 0">No tasks yet</div>';
+    const isFocused=focusBi===bi;
+    return `<div class="fork-branch-ed" id="forkBranch${bi}" style="${isFocused?'border-color:#1565C0;box-shadow:0 0 0 2px rgba(21,101,192,.12)':''}">
+      <div class="fork-branch-ed-hdr">
+        <div class="fork-branch-ed-label" style="color:#666">Track ${bi+1}</div>
+        <button class="btn-br-rm" onclick="delBranch(${path.pi},${path.ti},${bi})" title="Delete this track">×</button>
+      </div>
+      <div class="f-grp" style="margin-bottom:10px">
+        <label class="f-lbl">Track Name</label>
+        <input class="f-in" id="fBL${bi}" value="${esc(lbl)}" placeholder="e.g. Mock Track, Feed Ingestion…"
+          oninput="previewTrackName(${bi},this.value)"
+          onblur="quickSaveFork(${path.pi},${path.ti})" />
+      </div>
+      <div style="border-top:1px solid #F0F0F0;padding-top:8px;margin-bottom:8px">${taskList}</div>
+      <button class="btn-add-br" onclick="showAddForkTaskInline(${path.pi},${path.ti},${bi})"
+        style="font-size:10.5px;padding:5px 10px;border-color:#C5D8FF;color:#1565C0">
+        ＋ Add task to this track
+      </button>
+      <div id="forkInlineForm_${bi}"></div>
+    </div>`;
+  }).join('');
+
+  setMain(`
+    <div class="f-title">⑂ Fork Tracks</div>
+    <p style="font-size:11px;color:#999;margin-bottom:14px;line-height:1.5;">
+      Name your tracks and add tasks directly below. Changes to track names save automatically.
+    </p>
+    <div id="forkBranchesEd">${branches}</div>
+    <button class="btn-add-br" onclick="addBranchToFork(${path.pi},${path.ti})" style="margin-top:4px">＋ Add track</button>
+    <div class="f-actions">
+      <button class="btn-sv" onclick="saveFork(${path.pi},${path.ti})">Save</button>
+      <button class="btn-del" onclick="delFork(${path.pi},${path.ti})">Delete Fork</button>
+    </div>`);
+
+  if(focusBi!==undefined){
+    setTimeout(()=>{const inp=document.getElementById('fBL'+focusBi);if(inp){inp.focus();inp.select();}},50);
+  }
+}
+
+// Live preview of track name in the sidebar as user types
+function previewTrackName(bi,val){
+  const labels=document.querySelectorAll('.sb-fork-lbl');
+  if(labels[bi]){
+    const textSpan=labels[bi].querySelector('.sb-fork-lbl-text');
+    if(textSpan) textSpan.textContent='⤷ '+(val||'unnamed track');
+  }
+}
+
+// Save without re-rendering sidebar (called on blur for smooth UX)
+function quickSaveFork(pi,ti){
+  const fork=PHASES[pi].tasks[ti];
+  fork.branches.forEach((b,bi)=>{
+    const inp=document.getElementById('fBL'+bi);if(!inp)return;
+    const lbl=inp.value.trim();
+    if(Array.isArray(b)){fork.branches[bi]={label:lbl||'',tasks:b};}
+    else{b.label=lbl||'';}
+  });
+  renderFlow();
+  // Update sidebar labels without full re-render
+  document.querySelectorAll('.sb-fork-lbl').forEach((el,bi)=>{
+    const fork=PHASES[PHASES.findIndex(p=>p.tasks.some(t=>t.type==='fork'))].tasks.find(t=>t.type==='fork');
+    if(!fork)return;
+    const b=fork.branches[bi];if(!b)return;
+    const lbl=Array.isArray(b)?null:b.label;
+    const textSpan=el.querySelector('.sb-fork-lbl-text');
+    if(textSpan) textSpan.innerHTML='⤷ '+(lbl?esc(lbl):'<em style="opacity:.5;font-style:italic">unnamed track</em>');
+  });
+}
+/* ── Add task to fork branch ── */
+function showAddForkTaskForm(pi,ti,bi){
+  // Called from sidebar — opens fork form at that track, then shows inline form
+  selectedItem={type:'fork',pi,ti};renderSb();showForkForm({type:'fork',pi,ti});
+  setTimeout(()=>showAddForkTaskInline(pi,ti,bi),60);
+}
+
+function showAddForkTaskInline(pi,ti,bi){
+  const container=document.getElementById('forkInlineForm_'+bi);
+  if(!container)return;
+  const tOpts=Object.entries(TC).filter(([t])=>t!=='checkpoint')
+    .map(([t,c])=>`<option value="${t}">${TL[t]||t}</option>`).join('');
+  container.innerHTML=`<div class="sub-form" style="margin-top:8px">
+    <div class="sub-title">New task in this track</div>
+    <div class="f-grp"><input class="f-in" id="fftText_${bi}" placeholder="Task name…" /></div>
+    <div class="f-row" style="margin-bottom:8px">
+      <div class="f-grp"><input class="f-in" id="fftOwner_${bi}" placeholder="Owner…" /></div>
+      <div class="f-grp"><select class="f-sel" id="fftType_${bi}">${tOpts}</select></div>
+    </div>
+    <div class="f-grp"><textarea class="f-ta" id="fftDetail_${bi}" placeholder="Detail (tooltip)…" style="min-height:54px"></textarea></div>
+    <div style="display:flex;gap:6px">
+      <button class="btn-sub-sv" onclick="confirmAddForkTask(${pi},${ti},${bi})">Add task</button>
+      <button class="btn-sub-cn" onclick="document.getElementById('forkInlineForm_${bi}').innerHTML=''">Cancel</button>
+    </div>
+  </div>`;
+  setTimeout(()=>document.getElementById('fftText_'+bi)?.focus(),30);
+}
+
+function confirmAddForkTask(pi,ti,bi){
+  const text=document.getElementById('fftText_'+bi)?.value.trim();
+  if(!text){alert('Please enter a task name.');return;}
+  const newTask={
+    text,
+    owner:document.getElementById('fftOwner_'+bi)?.value.trim()||'Team',
+    type:document.getElementById('fftType_'+bi)?.value||'csi',
+    detail:document.getElementById('fftDetail_'+bi)?.value.trim()||''
+  };
+  const fork=PHASES[pi].tasks[ti];
+  const b=fork.branches[bi];
+  const tasks=Array.isArray(b)?b:b.tasks;
+  tasks.push(newTask);
+  renderFlow();renderSb();
+  // Re-open fork form to show updated task list, stay on same track
+  selectedItem={type:'fork',pi,ti};
+  showForkForm({type:'fork',pi,ti});
+  // Scroll to the updated track
+  setTimeout(()=>document.getElementById('forkBranch'+bi)?.scrollIntoView({behavior:'smooth',block:'nearest'}),50);
+}
+
+function delForkTask(pi,ti,bi,bti){
+  if(!confirm('Remove this task from the track?'))return;
+  const fork=PHASES[pi].tasks[ti];
+  const b=fork.branches[bi];
+  const tasks=Array.isArray(b)?b:b.tasks;
+  tasks.splice(bti,1);
+  renderFlow();renderSb();showForkForm({type:'fork',pi,ti});
+}
+function saveFork(pi,ti){
+  const fork=PHASES[pi].tasks[ti];
+  fork.branches.forEach((b,bi)=>{
+    const inp=document.getElementById('fBL'+bi);if(!inp)return;
+    const lbl=inp.value.trim();
+    if(Array.isArray(b)){if(lbl)fork.branches[bi]={label:lbl,tasks:b};}
+    else{b.label=lbl||undefined;}
+  });
+  renderFlow();renderSb();
+}
+function addBranchToFork(pi,ti){
+  const fork=PHASES[pi].tasks[ti];
+  const newBi=fork.branches.length;
+  fork.branches.push({label:'',tasks:[]});
+  selectedItem={type:'fork',pi,ti};renderFlow();renderSb();showForkForm({type:'fork',pi,ti},newBi);
+}
+function delBranch(pi,ti,bi){
+  const fork=PHASES[pi].tasks[ti];
+  if(fork.branches.length<=2){alert('A fork must have at least 2 branches.');return;}
+  if(!confirm('Delete this branch and all its tasks?'))return;
+  fork.branches.splice(bi,1);
+  selectedItem={type:'fork',pi,ti};renderFlow();renderSb();showForkForm({type:'fork',pi,ti});
+}
+function delFork(pi,ti){
+  if(!confirm('Delete this fork and all its branches/tasks?'))return;
+  PHASES[pi].tasks.splice(ti,1);selectedItem=null;renderFlow();renderSb();setMain('<div class="ed-ph"><span>✏️</span>Select a phase or task to edit</div>');
+}
+
+/* Addon task editing */
+function addAt(addonId){
+  const cont=document.getElementById('sf_'+addonId);
+  cont.innerHTML=`<div class="sub-form"><div class="sub-title">New step for ${ADDONS.find(a=>a.id===addonId)?.label}</div>
+    <div class="f-grp"><input class="f-in" id="sfT_${addonId}" placeholder="Step name..." /></div>
+    <div class="f-row" style="margin-bottom:8px"><div class="f-grp"><input class="f-in" id="sfO_${addonId}" placeholder="Owner..." /></div>
+    <div class="f-grp"><select class="f-sel" id="sfTy_${addonId}">${Object.entries(TC).filter(([t])=>t!=='checkpoint').map(([t])=>`<option value="${t}">${TL[t]||t}</option>`).join('')}</select></div></div>
+    <div class="f-grp"><textarea class="f-ta" id="sfD_${addonId}" placeholder="Detail..." style="min-height:54px"></textarea></div>
+    <div style="display:flex;gap:6px"><button class="btn-sub-sv" onclick="confAddAt('${addonId}')">Add</button><button class="btn-sub-cn" onclick="document.getElementById('sf_${addonId}').innerHTML=''">Cancel</button></div></div>`;
+}
+function confAddAt(id){
+  const path=document.getElementById('edMain')._path,task=getTask(path);
+  if(!task.addons)task.addons={};if(!task.addons[id])task.addons[id]=[];
+  const text=document.getElementById('sfT_'+id).value.trim();if(!text){alert('Please enter a step name.');return;}
+  task.addons[id].push({text,owner:document.getElementById('sfO_'+id).value.trim()||'Team',type:document.getElementById('sfTy_'+id).value,detail:document.getElementById('sfD_'+id).value.trim()});
+  setTask(path,task);renderFlow();showTaskForm(path);
+}
+function rmAt(id,i){const path=document.getElementById('edMain')._path,task=getTask(path);task.addons[id].splice(i,1);if(!task.addons[id].length)delete task.addons[id];setTask(path,task);renderFlow();showTaskForm(path);}
+function edAt(id,i){
+  const path=document.getElementById('edMain')._path,task=getTask(path),at=task.addons[id][i];
+  const cont=document.getElementById('sf_'+id);
+  cont.innerHTML=`<div class="sub-form"><div class="sub-title">Edit add-on step</div>
+    <div class="f-grp"><input class="f-in" id="sfT_${id}" value="${esc(at.text)}" /></div>
+    <div class="f-row" style="margin-bottom:8px"><div class="f-grp"><input class="f-in" id="sfO_${id}" value="${esc(at.owner)}" /></div>
+    <div class="f-grp"><select class="f-sel" id="sfTy_${id}">${Object.entries(TC).filter(([t])=>t!=='checkpoint').map(([t])=>`<option value="${t}"${t===at.type?' selected':''}>${TL[t]||t}</option>`).join('')}</select></div></div>
+    <div class="f-grp"><textarea class="f-ta" id="sfD_${id}" style="min-height:54px">${esc(at.detail||'')}</textarea></div>
+    <div style="display:flex;gap:6px"><button class="btn-sub-sv" onclick="confEdAt('${id}',${i})">Save</button><button class="btn-sub-cn" onclick="document.getElementById('sf_${id}').innerHTML=''">Cancel</button></div></div>`;
+}
+function confEdAt(id,i){
+  const path=document.getElementById('edMain')._path,task=getTask(path);
+  const text=document.getElementById('sfT_'+id).value.trim();if(!text){alert('Please enter a step name.');return;}
+  task.addons[id][i]={text,owner:document.getElementById('sfO_'+id).value.trim()||'Team',type:document.getElementById('sfTy_'+id).value,detail:document.getElementById('sfD_'+id).value.trim()};
+  setTask(path,task);renderFlow();showTaskForm(path);
+}
+
+/* Addon scenario */
+function showAddonForm(addonId){
+  const addon=ADDONS.find(a=>a.id===addonId);
+  setMain(`<div class="f-title">● Add-on Scenario</div>
+    <div class="f-grp"><label class="f-lbl">Label</label><input class="f-in" id="fAL" value="${esc(addon.label)}" /></div>
+    <div class="f-grp"><label class="f-lbl">Colour</label><div class="col-row"><input type="color" class="col-inp" id="fAC" value="${addon.color}" /><span style="font-size:10px;color:#888">Used for toggle button and task badges</span></div></div>
+    <div class="f-actions"><button class="btn-sv" onclick="saveAddon('${addonId}')">Save</button><button class="btn-del" onclick="delAddon('${addonId}')">Delete Add-on</button></div>`);
+}
+function saveAddon(id){const a=ADDONS.find(x=>x.id===id);a.label=document.getElementById('fAL').value.trim()||a.label;a.color=document.getElementById('fAC').value;buildToggles();renderSb();}
+function delAddon(id){if(!confirm('Delete this add-on?'))return;ADDONS=ADDONS.filter(a=>a.id!==id);PHASES.forEach(p=>p.tasks.forEach(t=>{if(t.addons)delete t.addons[id];}));selectedItem=null;buildToggles();renderFlow();renderSb();setMain('<div class="ed-ph"><span>✏️</span>Select a phase or task to edit</div>');}
+function showAddAddonForm(){selectedItem={type:'addAddon'};renderSb();setMain(`<div class="f-title">＋ New Add-on</div><div class="f-grp"><label class="f-lbl">Label</label><input class="f-in" id="fNAL" placeholder="e.g. Flipp App" /></div><div class="f-grp"><label class="f-lbl">Colour</label><input type="color" class="col-inp" id="fNAC" value="#1565C0" /></div><div class="f-actions"><button class="btn-sv" onclick="confAddAddon()">Add Add-on</button></div>`);}
+function confAddAddon(){const label=document.getElementById('fNAL').value.trim();if(!label){alert('Please enter a label.');return;}const id=label.toLowerCase().replace(/[^a-z0-9]/g,'-');ADDONS.push({id,label,color:document.getElementById('fNAC').value});selectedItem={type:'addon',addonId:id};buildToggles();renderSb();showAddonForm(id);}
+
+/* Util */
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function setMain(html){document.getElementById('edMain').innerHTML=html;}
+
+/* ══════════════════════════════════════════
+   MIGRATION TOOL — convert add-on steps → overrides
+   ══════════════════════════════════════════ */
+function collectInjections(){
+  const list=[];
+  function scanTask(task,path,phaseLabel){
+    if(!task.addons)return;
+    Object.entries(task.addons).forEach(([addonId,steps])=>{
+      steps.forEach((step,si)=>{
+        list.push({phaseLabel,taskText:task.text,taskOwner:task.owner,addonId,step,path,si});
+      });
+    });
+  }
+  PHASES.forEach((phase,pi)=>{
+    phase.tasks.forEach((item,ti)=>{
+      if(item.type==='fork'){
+        item.branches.forEach((branch,bi)=>{
+          const tasks=Array.isArray(branch)?branch:branch.tasks;
+          tasks.forEach((t,bti)=>scanTask(t,{type:'task',pi,ti,bi,bti},phase.label));
+        });
+      } else {
+        scanTask(item,{type:'task',pi,ti},phase.label);
+      }
+    });
+  });
+  return list;
+}
+
+function showMigrationPanel(){
+  selectedItem={type:'migration'};renderSb();_renderMigrationPanel();
+}
+
+function _renderMigrationPanel(){
+  const all=collectInjections();
+  if(!all.length){
+    setMain(`<div class="f-title">🔄 Migrate Steps → Overrides</div>
+      <p style="font-size:12px;color:#888;margin-top:10px;line-height:1.6">
+        All done — no add-on injection steps remaining.</p>`);
+    return;
+  }
+  const byAddon={};
+  all.forEach(item=>{
+    if(!byAddon[item.addonId])byAddon[item.addonId]=[];
+    byAddon[item.addonId].push(item);
+  });
+  const addonSections=Object.entries(byAddon).map(([addonId,items])=>{
+    const addon=ADDONS.find(a=>a.id===addonId)||{label:addonId,color:'#999'};
+    const rows=items.map((item,idx)=>{
+      const diffOwner=item.step.owner&&item.step.owner!==item.taskOwner;
+      const diffText=item.step.text&&item.step.text!==item.taskText;
+      return `<div class="mig-row" id="migrow_${esc(addonId)}_${idx}">
+        <div class="mig-row-meta">
+          <span class="mig-phase">${esc(item.phaseLabel)}</span>
+          <span style="color:#CCC;margin:0 4px">›</span>
+          <span class="mig-task">${esc(item.taskText)}</span>
+        </div>
+        <div class="mig-row-body">
+          <div class="mig-step-content">
+            <div class="mig-step-text">${esc(item.step.text)}</div>
+            ${diffOwner?`<div class="mig-step-owner">Owner: ${esc(item.step.owner)}</div>`:''}
+            ${!diffText&&!diffOwner?'<div class="mig-step-note">Identical to base task — will keep owner as override</div>':''}
+          </div>
+          <div class="mig-row-btns">
+            <button class="btn-mig-convert" onclick="doConvert('${esc(addonId)}',${idx})">→ Override</button>
+            <button class="btn-mig-keep" onclick="doKeep('${esc(addonId)}',${idx})">Keep</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="mig-group">
+      <div class="mig-group-hdr">
+        <div class="mig-group-dot" style="background:${addon.color}"></div>
+        <div class="mig-group-name">${esc(addon.label)}</div>
+        <span class="mig-count">${items.length} step${items.length!==1?'s':''}</span>
+        <button class="btn-mig-all" onclick="doConvertAll('${esc(addonId)}')">Convert all →</button>
+      </div>${rows}</div>`;
+  }).join('');
+  setMain(`<div class="f-title">🔄 Migrate Steps → Overrides</div>
+    <p style="font-size:11px;color:#888;margin-bottom:16px;line-height:1.6">
+      <strong>${all.length} add-on step${all.length!==1?'s':''}</strong> found.
+      Convert ones that modify an existing task's details into <strong>overrides</strong>
+      (shown with a ★ tag). Keep ones that are genuinely new steps as injections.
+    </p>
+    ${addonSections}
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #EEE;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-sv" onclick="doConvertAll()">Convert all → Overrides</button>
+      <button class="btn-del" style="border-color:#EEE;color:#AAA;font-size:10.5px" onclick="setMain('<div class=\\'ed-ph\\'><span>✏️</span>Select a phase or task to edit</div>')">Done</button>
+    </div>`);
+}
+
+function doConvert(addonId,idx){
+  const all=collectInjections();
+  const item=all.filter(i=>i.addonId===addonId)[idx];
+  if(item){_applyConversion(item);renderFlow();}
+  _renderMigrationPanel();
+}
+
+function doKeep(addonId,idx){
+  const row=document.getElementById('migrow_'+addonId+'_'+idx);
+  if(row){row.style.cssText+='opacity:.35;pointer-events:none';row.querySelector('.btn-mig-keep').textContent='✓ Kept';}
+}
+
+function doConvertAll(addonId){
+  const all=collectInjections();
+  const targets=addonId?all.filter(i=>i.addonId===addonId):all;
+  // Process in reverse index order per task so splices don't shift siblings
+  [...targets].reverse().forEach(item=>_applyConversion(item));
+  renderFlow();_renderMigrationPanel();
+}
+
+function _applyConversion(item){
+  const task=getTask(item.path);
+  if(!task||!task.addons||!task.addons[item.addonId])return;
+  const steps=task.addons[item.addonId];
+  // Find by text+owner match (stable across re-renders)
+  const si=steps.findIndex(s=>s.text===item.step.text&&s.owner===item.step.owner);
+  if(si===-1)return;
+  const step=steps[si];
+  if(!task.overrides)task.overrides={};
+  const ov={};
+  if(step.text&&step.text!==task.text)ov.text=step.text;
+  if(step.owner&&step.owner!==task.owner)ov.owner=step.owner;
+  if(step.detail&&step.detail!==task.detail)ov.detail=step.detail;
+  if(!Object.keys(ov).length)ov.owner=step.owner||task.owner;
+  task.overrides[item.addonId]=ov;
+  steps.splice(si,1);
+  if(!steps.length)delete task.addons[item.addonId];
+  if(!Object.keys(task.addons||{}).length)delete task.addons;
+  setTask(item.path,task);
+}
+
+/* Export */
+function exportChart(){
+  const clone=document.documentElement.cloneNode(true);
+  clone.querySelectorAll('[data-editor-only]').forEach(el=>el.remove());
+  for(const sc of clone.querySelectorAll('script')){
+    if(sc.textContent.includes('DATA_START')){
+      sc.textContent=sc.textContent.replace(/\/\* DATA_START \*\/[\s\S]*?\/\* DATA_END \*\//,
+        `/* DATA_START */\nlet PHASES = ${JSON.stringify(PHASES,null,2)};\n\nlet ADDONS = ${JSON.stringify(ADDONS,null,2)};\n/* DATA_END */`);
+      break;
+    }
+  }
+  const html='<!DOCTYPE html>\n'+clone.outerHTML;
+  const blob=new Blob([html],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='dvm-onboarding-workflow.html';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+/* Init */
+renderFlow();buildToggles();buildLegend();buildAcronyms();
+</script>
+</body>
+</html>
